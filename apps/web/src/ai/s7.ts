@@ -32,7 +32,7 @@ export function chooseLocal(engine: Engine, state: GameState, side: string, vers
   return chooseChallenger(candidate, actions, Math.random, {
     ...position,
     amCvp: casualtyVp(engine.env(view), 'am'),
-    expectation: makeExpectation(engine, view, side, actions),
+    expectation: makeExpectation(engine, view, side, actions, candidate >= 5),
     turn: view.turn,
     control: controlState(engine.env(view)).hexes,
     current: (view.ext['sk1.move'] as { hex?: string } | undefined)?.hex,

@@ -65,7 +65,7 @@ function play(job: Job, pick: Pick = chooseChallenger): Result {
       const options = structuredClone(legal);
       const context = {
         amCvp: casualtyVp(engine.env(view), 'am'),
-        expectation: makeExpectation(engine, view, side, options),
+        expectation: makeExpectation(engine, view, side, options, job[actor] >= 5),
         side: actor,
         phase: view.phase,
         turn: view.turn,

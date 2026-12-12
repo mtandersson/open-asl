@@ -76,7 +76,7 @@ export function chooseChallenger(
   }
   const eligible = (h: string) => !own.includes(h) && !other.includes(h);
   const ge = !am && version > 1;
-  const ownedByAM = goals.filter(h => control[h] === 'am').length;
+  const ownedByAM = goals.filter((h) => control[h] === 'am').length;
   const geScore = (h: string) => {
     // Local crowding of scoring cells, not all cells.
     let utility = 0;
@@ -146,7 +146,9 @@ export function chooseChallenger(
         );
       }
       case 'endPhase':
-        return phase === 'PFPh' && (pursue || (ge && (version >= 5 ? ownedByAM > 9 : turn <= 3))) ? 50 : 0;
+        return phase === 'PFPh' && (pursue || (ge && (version >= 5 ? ownedByAM > 9 : turn <= 3)))
+          ? 50
+          : 0;
       case 'move.start':
         if (version === 3 && pursue && origin) return 30 - ids.length - Math.min(20, cost(origin));
         return pursue || (ge && (version < 5 || ownedByAM > 9)) ? 30 - ids.length : -1;

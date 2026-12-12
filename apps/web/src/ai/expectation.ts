@@ -17,6 +17,7 @@ export function makeExpectation(
   view: GameState,
   side: string,
   menu: readonly Action[],
+  extended: boolean,
 ) {
   const env = engine.env(view);
   const mode = PHASE_FIRE_MODE[view.phase];
@@ -44,6 +45,7 @@ export function makeExpectation(
       (s, u) => s + 6 * u.elim + 3 * u.reduced + 1.5 * u.broken + 0.25 * u.pinned,
       0,
     );
+    if (extended && step && firstFireMode(env, d) === 'fpf') return 0;
     return score + 0.01 * odds.effect;
   };
 }
