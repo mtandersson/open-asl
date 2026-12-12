@@ -24,7 +24,7 @@ function distance(a: string, b: string): number {
 }
 
 export function chooseCandidate(version: number, actions: readonly Action[], random: () => number, context?: Position): Action {
-  if (!Number.isInteger(version) || version < 0 || version > 8) throw new RangeError('Unknown policy');
+  if (!Number.isInteger(version) || version < 0 || version > 9) throw new RangeError('Unknown policy');
   if (version === 0 || actions.length < 2) return chooseBaseline(actions, random);
   const goals = context?.goals ?? [];
   const pieces = Object.values(context?.pieces ?? {});
@@ -59,6 +59,18 @@ export function chooseCandidate(version: number, actions: readonly Action[], ran
       // Min backup over visible opponent tokens, not a simulator of the rules.
       const reply = Math.min(...other.map(h => Math.min(3, distance(to, h))));
       value += 0.35 * reply;
+    }
+    if (version >= 9 && to && goals.length && ['advance', 'move.step'].includes(a.type)) {
+      // Surrogate chance tree: sample which visible opponent token contests a square,
+      // then choose the best of up to four nearest future objectives. No game RNG.
+      const near = goals.map(h => ({ h, cost: distance(to, h) })).sort((a,b) => a.cost - b.cost).slice(0, 4);
+      let expected = 0;
+      for (let i = 0; i < 6; i++) {
+        const rival = other.length ? other[Math.floor(random() * other.length)] : undefined;
+        expected += best(near.map(({h, cost}) => (own.includes(h) ? 0 : 1)
+          + (rival && distance(rival, h) <= cost ? -1 : 0) - cost * 0.25));
+      }
+      value += expected / 6;
     }
     return value;
   }
