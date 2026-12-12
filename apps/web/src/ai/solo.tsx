@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { SK_S7 } from '@asl/content';
 import { GameScreen } from '../GameScreen';
 import { useLocalGame, type Session } from '../game/session';
+import { accepted, selected, policyName } from './ladder';
 import { chooseLocal } from './s7';
 import '../styles.css';
 
@@ -21,8 +22,7 @@ function Solo({ human, quit, version }: { human: string; quit: () => void; versi
     if (!playing || busy || paused || error) return;
     const timer = window.setTimeout(() => {
       try {
-        const choices = engine.legalActions(state, bot);
-        const reason = act(chooseLocal(choices, state, bot, version));
+        const reason = act(chooseLocal(engine, state, bot, version));
         if (reason) setError(reason);
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
@@ -60,7 +60,7 @@ function Solo({ human, quit, version }: { human: string; quit: () => void; versi
       {!state.result && (
         <div className={playing ? 'online-strip' : 'online-strip mine'}>
           <span>
-            Local · S7 · v{version} · #{actionCount}
+            Local · {policyName(version)} · #{actionCount}
           </span>
           {error ? (
             <>
@@ -76,9 +76,7 @@ function Solo({ human, quit, version }: { human: string; quit: () => void; versi
                 <button
                   onClick={() => {
                     try {
-                      const reason = act(
-                        chooseLocal(engine.legalActions(state, human), state, human, version),
-                      );
+                      const reason = act(chooseLocal(engine, state, human, version));
                       if (reason) setError(reason);
                     } catch (e) {
                       setError(e instanceof Error ? e.message : String(e));
@@ -101,7 +99,7 @@ function Solo({ human, quit, version }: { human: string; quit: () => void; versi
 }
 
 function Start() {
-  const [version, select] = useState(0);
+  const [version, select] = useState(selected);
   const [human, play] = useState('');
   if (human) return <Solo version={version} human={human} quit={() => play('')} />;
   return (
@@ -115,9 +113,14 @@ function Start() {
       <label>
         Local opponent{' '}
         <select value={version} onChange={(e) => select(Number(e.target.value))}>
+          {accepted.map((candidate, i) => (
+            <option key={-i - 1} value={-i - 1}>
+              {policyName(-i - 1)} (policy {candidate})
+            </option>
+          ))}
           {Array.from({ length: 11 }, (_, i) => (
             <option key={i} value={i}>
-              {i ? 'Experiment ' + i : 'Random (0)'}
+              {policyName(i)}
             </option>
           ))}
         </select>

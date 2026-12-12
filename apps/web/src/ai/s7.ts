@@ -1,7 +1,9 @@
-import type { Action, GameState } from '@asl/engine';
-import { SK_S7 } from '@asl/content';
-import type { VictoryCondition } from '@asl/rules';
+import type { Engine, GameState } from '@asl/engine';
+import { SK_S7, hiddenPossible } from '@asl/content';
+import { controlState, redactState, type VictoryCondition } from '@asl/rules';
 import { chooseCandidate } from './candidates';
+import { chooseChallenger } from './challenger';
+import { accepted } from './ladder';
 
 function controlGoals(condition: VictoryCondition): string[] {
   if (condition.kind === 'controlHexes') return condition.hexes;
@@ -13,12 +15,23 @@ function controlGoals(condition: VictoryCondition): string[] {
 const goals = SK_S7.victory.flatMap(controlGoals);
 
 /** S7 is an open-information test scenario. Never pass the game seed or random stream to a policy. */
-export function chooseLocal(
-  actions: readonly Action[],
-  state: Pick<GameState, 'pieces' | 'phase'>,
-  side: string,
-  version = 0,
-) {
-  const position = { side, phase: state.phase, goals, pieces: state.pieces };
-  return chooseCandidate(version, actions, Math.random, position);
+export function chooseLocal(engine: Engine, state: GameState, side: string, version = 0) {
+  if (
+    state.scenarioId !== SK_S7.id ||
+    hiddenPossible(SK_S7) ||
+    engine.currentDecision(state)?.owner !== side
+  )
+    throw Error('Not a local S7 decision for this seat');
+  const view = redactState(engine, state, side);
+  const actions = engine.legalActions(view, side);
+  const position = { side, phase: view.phase, goals, pieces: view.pieces };
+  if (version >= 0) return chooseCandidate(version, actions, Math.random, position);
+  const candidate = accepted[-version - 1];
+  if (!candidate) throw Error('Unknown ladder generation');
+  return chooseChallenger(candidate, actions, Math.random, {
+    ...position,
+    turn: view.turn,
+    control: controlState(engine.env(view)).hexes,
+    current: (view.ext['sk1.move'] as { hex?: string } | undefined)?.hex,
+  });
 }

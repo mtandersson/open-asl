@@ -77,3 +77,13 @@ distinct fresh seeds with both seats, 33,194 actions and 96 completions.
 Every game was won by ge. The result is **48–48 with no informative pairs**.
 This does not reproduce the grid advantage or establish any strength ranking.
 Keep v0 as the conservative default; v4 remains available for manual trials.
+
+## Successive generations
+
+The original 0–10 policies above remain selectable as historical experiments.
+For the subsequent, strictly tested line see [the protocol](strict.md) and
+[results](ledger.md). The default player is now the latest accepted S7
+generation. This says nothing about S1. Reproduce the setup from the latest
+feature branch using the same local `/solo.html` entry. Source IDs in the
+ledger refer to isolated build worktrees; verify the committed source by
+its SHA-256 digest if GitHub assigned new commit IDs on integration.
