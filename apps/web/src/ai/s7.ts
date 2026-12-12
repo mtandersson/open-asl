@@ -1,7 +1,7 @@
 import type { Action, GameState } from '@asl/engine';
 import { SK_S7 } from '@asl/content';
 import type { VictoryCondition } from '@asl/rules';
-import { chooseBaseline } from './baseline';
+import { chooseCandidate } from './candidates';
 
 function controlGoals(condition: VictoryCondition): string[] {
   if (condition.kind === 'controlHexes') return condition.hexes;
@@ -17,7 +17,8 @@ export function chooseLocal(
   actions: readonly Action[],
   state: Pick<GameState, 'pieces' | 'phase'>,
   side: string,
+  version = 0,
 ) {
   const position = { side, phase: state.phase, goals, pieces: state.pieces };
-  return chooseBaseline(actions, Math.random, position);
+  return chooseCandidate(version, actions, Math.random, position);
 }

@@ -8,7 +8,7 @@ import { chooseLocal } from './s7';
 import '../styles.css';
 
 // Local development harness only. No lobby, recorded matches, or online opponents.
-function Solo({ human, quit }: { human: string; quit: () => void }) {
+function Solo({ human, quit, version }: { human: string; quit: () => void; version: number }) {
   const [seed] = useState(() => crypto.randomUUID());
   const { engine, state, act, actionCount, ...rest } = useLocalGame(SK_S7, seed);
   const [busy, setBusy] = useState(false);
@@ -22,14 +22,14 @@ function Solo({ human, quit }: { human: string; quit: () => void }) {
     const timer = window.setTimeout(() => {
       try {
         const choices = engine.legalActions(state, bot);
-        const reason = act(chooseLocal(choices, state, bot));
+        const reason = act(chooseLocal(choices, state, bot, version));
         if (reason) setError(reason);
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
       }
     }, 350);
     return () => clearTimeout(timer);
-  }, [playing, busy, paused, error, engine, state, bot, act]);
+  }, [playing, busy, paused, error, engine, state, bot, act, version]);
 
   const session: Session = {
     ...rest,
@@ -52,9 +52,16 @@ function Solo({ human, quit }: { human: string; quit: () => void }) {
         onQuit={quit}
         quitLabel="End local game"
       />
+      {state.result && (
+        <output>
+          Game over: {state.result.winner ?? 'draw'} · {actionCount} actions
+        </output>
+      )}
       {!state.result && (
         <div className={playing ? 'online-strip' : 'online-strip mine'}>
-          <span>Local · S7 · #{actionCount}</span>
+          <span>
+            Local · S7 · v{version} · #{actionCount}
+          </span>
           {error ? (
             <>
               <span role="alert">{error}</span>
@@ -65,6 +72,22 @@ function Solo({ human, quit }: { human: string; quit: () => void }) {
               <span className="status">
                 {busy ? 'Resolving' : playing ? (paused ? 'Paused' : 'Local bot') : 'Your move'}
               </span>
+              {!playing && !busy && owner === human && (
+                <button
+                  onClick={() => {
+                    try {
+                      const reason = act(
+                        chooseLocal(engine.legalActions(state, human), state, human, version),
+                      );
+                      if (reason) setError(reason);
+                    } catch (e) {
+                      setError(e instanceof Error ? e.message : String(e));
+                    }
+                  }}
+                >
+                  Play suggested move
+                </button>
+              )}
               <button onClick={() => setPaused(!paused)}>
                 {paused ? 'Resume bot' : 'Pause bot'}
               </button>
@@ -78,16 +101,27 @@ function Solo({ human, quit }: { human: string; quit: () => void }) {
 }
 
 function Start() {
+  const [version, select] = useState(0);
   const [human, play] = useState('');
-  if (human) return <Solo human={human} quit={() => play('')} />;
+  if (human) return <Solo version={version} human={human} quit={() => play('')} />;
   return (
     <main style={{ maxWidth: 560, margin: '12vh auto', padding: 24 }}>
       <small>LOCAL SOLO TEST · STARTER KIT 1</small>
       <h1>{SK_S7.title}</h1>
       <p>
-        Choose your side. The other side plays random legal moves. No account needed. Closing or
-        reloading ends the game.
+        Choose your side. Version 0 plays randomly. Versions 1–10 are experiments, not difficulty
+        levels. No account needed. Closing or reloading ends the game.
       </p>
+      <label>
+        Local opponent{' '}
+        <select value={version} onChange={(e) => select(Number(e.target.value))}>
+          {Array.from({ length: 11 }, (_, i) => (
+            <option key={i} value={i}>
+              {i ? 'Experiment ' + i : 'Random (0)'}
+            </option>
+          ))}
+        </select>
+      </label>
       <div style={{ display: 'flex', gap: 12 }}>
         {SK_S7.sides.map((s) => (
           <button key={s.side} onClick={() => play(s.side)}>
