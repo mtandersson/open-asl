@@ -206,8 +206,11 @@ async function main() {
   } else if (mode === 'holdout') {
     const v = Number(process.argv[3]);
     if (!Number.isInteger(v) || v < 1 || v > 10) throw Error('Expected frozen finalist 1..10');
-    await round('holdout', v, 0, 24);
-  } else throw Error('Expected smoke | train | holdout <version>');
+    const opponent = Number(process.argv[4] ?? '0');
+    if (!Number.isInteger(opponent) || opponent < 0 || opponent >= v)
+      throw Error('Expected earlier opponent');
+    await round('holdout-vs-' + opponent, v, opponent, 48);
+  } else throw Error('Expected smoke | train | holdout <version> [opponent]');
 }
 
 if (process.argv[2] === 'worker') process.on('message', (job: Job) => process.send!(play(job)));
