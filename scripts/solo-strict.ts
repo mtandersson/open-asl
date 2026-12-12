@@ -1,3 +1,4 @@
+import { capital } from './solo-capital';
 import { fork, type ChildProcess } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -112,15 +113,15 @@ function play(job: Job, pick: Pick = chooseChallenger): Result {
 }
 
 // A wall-clock watchdog runs outside the policy process so a synchronous loop cannot block it.
-let child: ChildProcess | undefined;
-function match(job: Job): Promise<Result> {
-  const worker = (child ??= fork(fileURLToPath(import.meta.url), ['worker']));
+const workers: (ChildProcess | undefined)[] = [];
+function match(job: Job, lane: number): Promise<Result> {
+  const worker = (workers[lane] ??= fork(fileURLToPath(import.meta.url), ['worker']));
   return new Promise((resolve) => {
     const finish = (result: Result) => {
       clearTimeout(timer);
       worker.off('message', finish).off('exit', crash).off('error', crash);
       if (result.status !== 'finished') {
-        child = undefined;
+        workers[lane] = undefined;
         worker.kill('SIGKILL');
       }
       resolve(result);
@@ -139,7 +140,7 @@ async function main() {
   const [mode, v, b, n, id] = process.argv.slice(2);
   const version = Number(v),
     incumbent = Number(b),
-    pairs = mode === 'train' ? Number(n) : 512;
+    pairs = mode === 'train' ? Number(n) : 1536;
   const attempt = mode === 'train' ? 0 : Number(n);
   if (
     !['train', 'gate'].includes(mode!) ||
@@ -152,7 +153,7 @@ async function main() {
     );
   const salt = id ?? randomBytes(16).toString('hex');
   const alpha = attempt ? 0.005 / (attempt * (attempt + 1)) : 0;
-  const e = [1, 1, 1, 1];
+  const update = capital();
   const label = 'solo-strict-v2/' + mode + '/' + salt + '/';
   console.log(
     JSON.stringify({
@@ -164,6 +165,7 @@ async function main() {
       alpha,
       pairs,
       budget,
+      protocol: 'paired-1536-v1',
       los,
       proxy: 'sk-s7',
     }),
@@ -177,13 +179,18 @@ async function main() {
   for (let i = 1; i <= pairs; i++) {
     const seed = label + i;
     let net = 0;
-    for (const as of ['am', 'ge'] as const) {
-      const job = {
-        seed,
-        am: as === 'am' ? version : incumbent,
-        ge: as === 'ge' ? version : incumbent,
-      };
-      const r = await match(job);
+    // Independent workers for the two seats. Never speculate beyond this pair.
+    const pair = await Promise.all(
+      (['am', 'ge'] as const).map(async (as, lane) => {
+        const job = {
+          seed,
+          am: as === 'am' ? version : incumbent,
+          ge: as === 'ge' ? version : incumbent,
+        };
+        return { job, as, r: await match(job, lane) };
+      }),
+    );
+    for (const { job, as, r } of pair) {
       console.log(JSON.stringify({ job, as, ...r }));
       if (r.status !== 'finished' || !['am', 'ge', null].includes(r.winner!))
         throw Error('Invalid game; gate failed');
@@ -199,15 +206,10 @@ async function main() {
     }
     if (net > 0) positive++;
     if (net < 0) negative++;
-    for (let j = 0; j < 4; j++) e[j] = e[j]! * (1 + ((j + 1) * net) / 8);
-    const evidence = e.reduce((a, b) => a + b) / 4;
+    const { evidence, crossed } = update(net, attempt);
     const ahead = wins.am + wins.ge > losses.am + losses.ge;
     const passes =
-      mode === 'gate' &&
-      ahead &&
-      wins.am >= losses.ge &&
-      wins.ge >= losses.am &&
-      evidence * alpha >= 1;
+      mode === 'gate' && ahead && wins.am >= losses.ge && wins.ge >= losses.am && crossed;
     const futile = mode === 'gate' && ((i === 48 && !positive) || (i === 96 && !ahead));
     const summary = {
       mode,
@@ -235,4 +237,4 @@ async function main() {
   }
 }
 if (process.argv[2] === 'worker') process.on('message', (job: Job) => process.send!(play(job)));
-else main().finally(() => child?.kill());
+else main().finally(() => workers.forEach((child) => child?.kill()));

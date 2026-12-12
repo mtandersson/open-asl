@@ -61,3 +61,19 @@ drastically lower power. If one seat always wins, the match cannot promote
 any candidate. More control hexes do not count as a win. Distinguish such
 side saturation from engine failure by inspecting actual end conditions,
 unmodified candidate vs uniform games and paired action hashes.
+
+## Prospective amendment: paired-1536-v1
+
+Effective for unsampled attempts beginning at generation 5 attempt 4,
+never for attempts 1–3 of generation 5 or any earlier attempt. The maximum
+is now 1,536 pairs. The per-attempt alpha, eligibility, fresh namespaces,
+futility, budgets, and first-crossing rules are unchanged. Increasing the
+cap does not increase the anytime-valid error allowance. Never extend a
+completed trial by sampling more of its seeds. Use one worker per seat
+within each pair, wait for both, then score in fixed am/ge order; no job
+from a future pair is run before this check. Gate decisions use exact
+integer comparisons: each capital numerator is multiplied by
+8 + j*net for j=1..4 and the denominator by 8 on every pair. Compare the
+sum to 4 * 8^pairs * 200 * k * (k+1). The finite numeric evidence field
+is for display only; extreme values may saturate or underflow. Run
+node --import tsx scripts/check-solo-capital.ts for the arithmetic check.
