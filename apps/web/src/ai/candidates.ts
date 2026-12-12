@@ -24,7 +24,7 @@ function distance(a: string, b: string): number {
 }
 
 export function chooseCandidate(version: number, actions: readonly Action[], random: () => number, context?: Position): Action {
-  if (!Number.isInteger(version) || version < 0 || version > 4) throw new RangeError('Unknown policy');
+  if (!Number.isInteger(version) || version < 0 || version > 5) throw new RangeError('Unknown policy');
   if (version === 0 || actions.length < 2) return chooseBaseline(actions, random);
   const goals = context?.goals ?? [];
   const pieces = Object.values(context?.pieces ?? {});
@@ -51,6 +51,8 @@ export function chooseCandidate(version: number, actions: readonly Action[], ran
     if (version >= 4 && d && ['fire', 'defFire'].includes(a.type)) {
       value += (d.units?.length ?? 0) + (d.sw?.length ?? 0) + 0.6 * (d.directors?.length ?? 0);
     }
+    if (version >= 5 && context?.phase === 'PFPh' && a.type === 'endPhase'
+        && own.length && goals.length && own.some(h => minDist(h, goals) > 4)) value += 12;
     return value;
   }
   const scores = actions.map(score);
