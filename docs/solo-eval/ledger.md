@@ -108,3 +108,14 @@ Neither policy is promoted, and neither test can be extended.
   E=3005.333 >2400. Accepted as L5.
   g5-a3.jsonl SHA256
   1c8ed0b14d51415006d3f29a997c89148bd6ffff7a02ee92d228add9b05f9a01.
+
+## Generation 6, attempt 1
+
+* Frozen 504b733582b5e6d42f46ce4089c354db640ffcea vs L5, 1536-pair cap;
+  L6-only public manual setup proposal. Training replay fixed5 L5 vs L4
+  matched all eight game records byte-for-byte with original L5 runner.
+  G6 A1 scored 93–99 at 96 pairs (am 14 vs 17, ge 79 vs 82); 13 positive,
+  16 negative, 67 neutral. 87,931 actions; all games finished.
+  E=0.04632 <400. Stopped for futility, L5 retained.
+  g6-a1.jsonl SHA256
+  8b8f263f020794e181e5ef9279fc148b02289c8135ad443b33354a51227e9427.
