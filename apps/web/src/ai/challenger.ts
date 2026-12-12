@@ -97,7 +97,13 @@ export function chooseChallenger(
       const board = boardHexes('z');
       const nodes = Object.keys(board).filter((h) => /^z([H-Z]|[A-G]{2})[0-9]+$/.test(h));
       const q = targets.filter((g) => !other.includes(g));
-      route = new Map(q.map((g) => [g, 0]));
+      // Relax the remaining collection cost with a second unclaimed
+      // square beyond the first. Once we only need one, ignore continuations.
+      const collect = version >= 3 && held < 14 && turn < 6;
+      route = new Map(q.map((g) => {
+        const onward = collect ? Math.min(5, ...q.filter(h => h !== g).map(h => dist(g, h))) : 0;
+        return [g, 0.8 * onward];
+      }));
       const stress = (context.amCvp ?? 0) >= 5 && turn < 6 ? 2.5 : 1.0;
       for (let i = 0; i < q.length; i++) {
         const cell = q[i]!;
@@ -137,6 +143,7 @@ export function chooseChallenger(
       case 'endPhase':
         return phase === 'PFPh' && (pursue || (ge && turn <= 3)) ? 50 : 0;
       case 'move.start':
+        if (version >= 3 && pursue && origin) return 30 - ids.length - Math.min(20, cost(origin));
         return pursue || ge ? 30 - ids.length : -1;
       case 'move.step':
       case 'advance':
