@@ -4,6 +4,7 @@ import { chooseBaseline } from './baseline';
 import type { Position } from './candidates';
 
 type View = Position & {
+  expectation?: (a: Action) => number | undefined;
   amCvp?: number;
   turn: number;
   control: Record<string, string>;
@@ -47,38 +48,6 @@ export function chooseChallenger(
   const targets = goals.filter((g) => control[g] !== side);
   const held = goals.length - targets.length;
   const pursue = am && held < 15;
-  let route: Map<string, number> | undefined;
-  function cost(h: string) {
-    if (!route) {
-      // Multi-source shortest-path field on the printed board. The actual
-      // movement menu, not this relaxed model, decides which edges are legal.
-      const board = boardHexes('z');
-      const nodes = Object.keys(board).filter((h) => /^z([H-Z]|[A-G]{2})[0-9]+$/.test(h));
-      const q = targets.filter((g) => !other.includes(g));
-      route = new Map(q.map((g) => [g, 0]));
-      const stress = (context.amCvp ?? 0) >= 5 && turn < 6 ? 2.5 : 1.0;
-      for (let i = 0; i < q.length; i++) {
-        const cell = q[i]!;
-        const kind = board[cell]?.terrain;
-        const step =
-          (kind === 'woods' || kind === 'building-stone' ? 1.8 : 1) +
-          (other.includes(cell) ? 8 : 0) +
-          other.filter((p) => dist(p, cell) === 1).length * stress;
-        const next = route.get(cell)! + step;
-        let adj = neighbors.get(cell);
-        if (!adj) {
-          adj = nodes.filter((h) => dist(h, cell) === 1);
-          neighbors.set(cell, adj);
-        }
-        for (const n of adj)
-          if (next < (route.get(n) ?? Infinity)) {
-            route.set(n, next);
-            q.push(n);
-          }
-      }
-    }
-    return route.get(h) ?? 80;
-  }
   const memo = new Map<string, number>();
   function scoreHex(h: string) {
     const value = memo.get(h);
@@ -120,6 +89,38 @@ export function chooseChallenger(
     }
     return utility - (goals.includes(h) ? 0 : 4) - (other.includes(h) ? 12 : 0);
   };
+  let route: Map<string, number> | undefined;
+  function cost(h: string) {
+    if (!route) {
+      // Multi-source shortest-path field on the printed board. The actual
+      // movement menu, not this relaxed model, decides which edges are legal.
+      const board = boardHexes('z');
+      const nodes = Object.keys(board).filter((h) => /^z([H-Z]|[A-G]{2})[0-9]+$/.test(h));
+      const q = targets.filter((g) => !other.includes(g));
+      route = new Map(q.map((g) => [g, 0]));
+      const stress = (context.amCvp ?? 0) >= 5 && turn < 6 ? 2.5 : 1.0;
+      for (let i = 0; i < q.length; i++) {
+        const cell = q[i]!;
+        const kind = board[cell]?.terrain;
+        const step =
+          (kind === 'woods' || kind === 'building-stone' ? 1.8 : 1) +
+          (other.includes(cell) ? 8 : 0) +
+          other.filter((p) => dist(p, cell) === 1).length * stress;
+        const next = route.get(cell)! + step;
+        let adj = neighbors.get(cell);
+        if (!adj) {
+          adj = nodes.filter((h) => dist(h, cell) === 1);
+          neighbors.set(cell, adj);
+        }
+        for (const n of adj)
+          if (next < (route.get(n) ?? Infinity)) {
+            route.set(n, next);
+            q.push(n);
+          }
+      }
+    }
+    return route.get(h) ?? 80;
+  }
   function rank(a: Action): number {
     const ids = Array.isArray(a.units) ? a.units.map(String) : [];
     const loc = pieces[ids[0] ?? '']?.loc;
@@ -161,6 +162,10 @@ export function chooseChallenger(
       case 'fire':
       case 'defFire': {
         const d = a.decl as { units?: string[]; directors?: string[]; sw?: string[] };
+        if (version >= 3 && a.type === 'fire') {
+          const value = context.expectation?.(a);
+          if (value !== undefined) return 2 + 15 * value + 0.05 * (d.units?.length ?? 0);
+        }
         return 2 + (d.units?.length ?? 0) + (d.directors?.length ?? 0) + (d.sw?.length ?? 0);
       }
       case 'rally.rallyAll':
