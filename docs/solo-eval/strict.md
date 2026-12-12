@@ -1,0 +1,63 @@
+# Strict challenger protocol (supersedes exploratory picks)
+
+S7 is an engineering proxy, **not S1**. Initial incumbent: uniform v0. Only
+ordinary full games from the default position under pixel LOS are eligible.
+An attempt requires the entire challenger and incumbent to be frozen beforehand;
+the same selector, observation interface, fresh engine state and limits apply
+to both. The board's permanent terrain lookup cache can be shared. Policies
+must be trusted, stateless except for pure memoization, and must not consult
+the process, wall clock, evaluation harness, real RNG or other hidden data.
+Only the engine's declared winner counts. Record every attempt, including
+interruptions and failures. A pass here is evidence only for S7 vs that
+opponent, not general strength or a promotion on S1.
+
+Run at workspace root (after installing workspace deps):
+
+    node --import tsx scripts/solo-strict.ts train 1 0 8 trial-a > training.jsonl
+    node --import tsx scripts/solo-strict.ts gate 1 0 1 > generation1-attempt1.jsonl
+
+The last gate argument is the **attempt number for this generation**, 1-based,
+not the generation. The independent evaluator must keep an append-only ledger:
+do not reset k after a failure, even with a new policy. Only reset after a
+promotion. Never pass a seed to gate. Archive code IDs and JSON lines before
+acceptance, checking caller, both seat assignments, one fresh namespace,
+ordered pairs, no failures or omitted trials, and the first stopping point.
+A machine interruption may be replayed with exactly the original code and salt,
+comparing all available action hashes and logging the interruption. Never
+restart for a better outcome. Use new training labels after failed challenges.
+The CLI is a runner, not an access-control mechanism or automatic ledger.
+
+## Statistic
+
+Each fresh paired seed yields two games, reversing roles. Define X as the
+challenger's (wins minus losses)/2 in this pair. It ranges from -1 to 1.
+For each fixed lambda in {0.25, 0.5, 0.75, 1}, multiply the running capital
+(initially one) by 1 + lambda X. Evidence E is the average of all four
+capitals. Under the null of nonpositive expected net score conditional on
+past results, these nonnegative processes are supermartingales, as is their
+mixture. Thus the probability of ever reaching E >= 1/alpha under the null
+is at most alpha (Ville). Within-pair dependence is intentional. Fresh pairs
+and an unchanged policy are essential; the usual pseudorandomness assumption
+applies. With alpha = .005 / (k(k+1)), the sum over all attempts is .005 per
+generation and at most .05 over ten generations, without assuming independent
+attempts. Do not silently start a second family of attempts for the same claim.
+
+Additional gates: strictly more wins than losses; observed challenger wins
+in each seat at least the incumbent's wins in the same seat; no errors,
+timeouts, illegal decisions or stalls. These extra conditions only narrow
+acceptance; they do not prove separate seat noninferiority. Stop after the
+first qualifying pair, or without promotion after 48 pairs with no positive
+pair, 96 pairs without a lead, or 512 pairs. No score proxy or tie-breaker.
+
+## Sensitivity
+
+First attempt requires E >= 400. Ten positive sweeps without a negative
+pair give only 340.09; eleven give 654.39. Neutral splits never change E.
+If each pair independently has probability p of a challenger sweep and
+otherwise splits (optimistic, no losses or draws), the exact power is the
+probability of at least one sweep by 48 and at least eleven by 512:
+1.1%, 32.3%, 91.5%, 99.4% for p=1%, 2%, 5%, 10%. Negative pairs can
+drastically lower power. If one seat always wins, the match cannot promote
+any candidate. More control hexes do not count as a win. Distinguish such
+side saturation from engine failure by inspecting actual end conditions,
+unmodified candidate vs uniform games and paired action hashes.
