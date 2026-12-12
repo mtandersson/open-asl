@@ -28,6 +28,7 @@ function stats(sample: number[]) {
 }
 type Result = {
   times?: Times;
+  endToEnd?: Times;
   status: 'finished' | 'timeout' | 'stall' | 'illegal' | 'error';
   steps: number;
   winner?: string | null;
@@ -39,6 +40,7 @@ type Result = {
 type Pick = typeof chooseChallenger;
 
 function play(job: Job, pick: Pick = chooseChallenger): Result {
+  const endToEnd: Times = { am: [], ge: [] };
   const times: Times = { am: [], ge: [] };
   let steps = 0,
     side = '';
@@ -56,6 +58,7 @@ function play(job: Job, pick: Pick = chooseChallenger): Result {
     const clocks = { ge: 0, am: 0 };
     while (!state.result) {
       if (steps >= budget.steps) return { status: 'stall', steps, side };
+      const decisionStart = performance.now();
       const d = engine.currentDecision(state);
       if (!d || (d.owner !== 'am' && d.owner !== 'ge'))
         return { status: 'stall', steps, detail: 'missing decision' };
@@ -105,18 +108,20 @@ function play(job: Job, pick: Pick = chooseChallenger): Result {
       );
       const elapsed = performance.now() - start;
       times[actor].push(elapsed);
-      if (elapsed > budget.msPerPick || calls > budget.rngPerPick)
-        return { status: 'timeout', steps, side, times };
       const index = options.indexOf(action);
       if (index < 0 || !isDeepStrictEqual(action, legal[index]))
         return { status: 'illegal', steps, side };
+      const total = performance.now() - decisionStart;
+      endToEnd[actor].push(total);
+      if (total > budget.msPerPick || calls > budget.rngPerPick)
+        return { status: 'timeout', steps, side, times, endToEnd };
       history.update(JSON.stringify(action) + '\n');
       state = engine.submit(state, legal[index]!).state;
       steps++;
     }
     const ctl = controlState(engine.env(state));
     return {
-      status: 'finished', times,
+      status: 'finished', times, endToEnd,
       steps,
       winner: state.result.winner,
       amControl: goals.filter((h) => ctl.hexes[h] === 'am').length,
@@ -185,7 +190,7 @@ async function main() {
       alpha,
       pairs,
       budget,
-      protocol: 'paired-1536-5s-serial-v3',
+      protocol: 'paired-1536-5s-serial-v4',
       los,
       proxy: 'sk-s7',
     }),
@@ -210,10 +215,13 @@ async function main() {
       pair.push({ job, as, r: await match(job, 0) });
     }
     for (const { job, as, r } of pair) {
-      const { times, ...game } = r;
+      const { times, endToEnd, ...game } = r;
       console.log(JSON.stringify({ job, as, ...game }));
-      if (times) console.error(JSON.stringify({
-        telemetry: { job, as, unit: 'ms', am: stats(times.am), ge: stats(times.ge) },
+      if (times && endToEnd) console.error(JSON.stringify({
+        telemetry: {
+          job, as, unit: 'ms', am: stats(times.am), ge: stats(times.ge),
+          endToEnd: { am: stats(endToEnd.am), ge: stats(endToEnd.ge) },
+        },
       }));
       if (r.status !== 'finished' || !['am', 'ge', null].includes(r.winner!))
         throw Error('Invalid game; gate failed');

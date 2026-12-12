@@ -122,3 +122,17 @@ penalizes placing a second token next to a selected cell. No hidden information
 or repeated validation queries. No change to prior policy menus. Screening
 alt-train-97 and more-dense-97: 75–53, 12 positive and 1 negative in 64 pairs;
 use a fresh namespace and threshold 2400 to compare against L5.
+
+### Paired-1536-5s-serial-v4 (G7 onward only)
+
+Both seats receive the same 5,000 ms ceiling, never a delay. Wall time starts
+immediately before currentDecision and ends after the returned menu choice
+is checked for integrity. This includes redaction, legal action enumeration,
+random source creation, cloning, context and expectation setup, proposal,
+policy and choice validation. Only engine submission/state advancement and
+history hashing are outside that choice clock. Retain the match watchdog.
+As before, an over-budget synchronous decision is rejected on return.
+No policy computation is permitted outside the decision budget. Telemetry
+retains the earlier nested am/ge policy measurements and adds a distinct
+endToEnd.am/ge breakdown in ms; only endToEnd is enforced. L6 and earlier
+results are not rescored. All other stopping and pairing rules remain.
