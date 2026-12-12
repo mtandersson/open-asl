@@ -114,3 +114,11 @@ pair. Run only one match across all experiments at a time; on Linux pin
 the runner and descendants to one allowed CPU (e.g. taskset -c 0 node ...).
 All other v2 rules unchanged. G6 A2 preserves its original 250 ms budget
 and labels; any resumed games after its 163-pair prefix are serial too.
+
+### G6 A3: manual setup density (conditional on A2 rejection)
+This uses the G6 A1 manual menu protocol under serial 5000ms symmetric limits.
+The layout maximizes public scoring-cell density within three board steps and
+penalizes placing a second token next to a selected cell. No hidden information
+or repeated validation queries. No change to prior policy menus. Screening
+alt-train-97 and more-dense-97: 75–53, 12 positive and 1 negative in 64 pairs;
+use a fresh namespace and threshold 2400 to compare against L5.
