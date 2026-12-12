@@ -30,3 +30,11 @@ losing original preregistration 3ea7d76 and k2 logs. Surviving terminal
 summaries: 28–4 vs L1, 24–0 vs L2, 29–5 vs L3. No recoverable labels
 or full logs; L4 interrupted. All four k2 tests charged and excluded.
 The complete bracket restarts on fresh labels with k4 (threshold 4000).
+
+### L6 vs L1 (k4)
+35–7 in 21 swapped pairs: +14, −0, 7 split.
+First crossing E=4806.3111 (threshold 4000), 19,322 decisions.
+Fresh namespace: `solo-strict-v2/gate/776685831020ad361191d6f8e293a8a0/`.
+Raw scores and policy timing: `all-6-1-k4.jsonl.gz` and `all-6-1-k4.time.jsonl.gz`.
+After gzip decompression, score log SHA256:
+`7b544cdc195cfeea8b258f191056ed6ff91750fa5f6e8988ede539dba4c3fb62`.
