@@ -10,7 +10,7 @@ import { hexesWhere } from '../packages/content/src/scenarios/areas';
 import { redactState } from '../packages/rules/src/sk1/known';
 import { controlState, casualtyVp } from '../packages/rules/src/sk1/scenario';
 import { makeExpectation } from '../apps/web/src/ai/expectation';
-import { chooseChallenger } from '../apps/web/src/ai/challenger';
+import { chooseChallenger, propose } from '../apps/web/src/ai/challenger';
 
 import { Engine } from '../packages/engine/src/index';
 let terrain: ReturnType<typeof staticsFor> | undefined;
@@ -76,6 +76,15 @@ function play(job: Job, pick: Pick = chooseChallenger): Result {
         pieces: structuredClone(view.pieces),
       };
       const start = performance.now();
+      // Human setup allows manual layouts which legalActions does not enumerate.
+      // Charge the proposal and public validation to the challenger's time budget.
+      if (job[actor] >= 6 && options[0]?.type === 'setup.place') {
+        const proposed = propose(options[0], actor, goals);
+        if (proposed && !engine.validate(view, proposed)) {
+          legal.push(proposed);
+          options.push(structuredClone(proposed));
+        }
+      }
       const action = pick(
         job[actor],
         options,

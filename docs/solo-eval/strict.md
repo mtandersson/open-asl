@@ -77,3 +77,17 @@ integer comparisons: each capital numerator is multiplied by
 sum to 4 * 8^pairs * 200 * k * (k+1). The finite numeric evidence field
 is for display only; extreme values may saturate or underflow. Run
 node --import tsx scripts/check-solo-capital.ts for the arithmetic check.
+
+### G6 onward: manual board placement
+
+S7's player UI (GameScreen) allows a custom setup.place; legalActions returns a
+default rather than enumerating every placement. From G6, the challenger can
+also submit one ordinary manual arrangement. Only the acting side's public
+view, enumerated piece IDs and public setup and scoring cells are used. The
+proposal must pass the unmodified engine's validate on the redacted view before
+it enters the menu; no probing after rejection. It is then subject to the same
+menu integrity and engine submit checks as all other moves. Search and validation
+are timed inside the unchanged 250 ms budget. SK_S7 only, no hidden scenarios.
+Prior policies keep their exact previous menus. No changes to rules or victory
+conditions. G6 A1 was selected on training labels alt-train-85 and
+extended-opening-85 (77–51, 19 positive and 6 negative pairs); use new seeds.
