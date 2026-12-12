@@ -2,6 +2,7 @@ import type { Engine, GameState } from '@asl/engine';
 import { SK_S7, hiddenPossible } from '@asl/content';
 import { controlState, redactState, type VictoryCondition } from '@asl/rules';
 import { chooseCandidate } from './candidates';
+import { makeExpectation } from './expectation';
 import { chooseChallenger } from './challenger';
 import { accepted } from './ladder';
 
@@ -30,6 +31,7 @@ export function chooseLocal(engine: Engine, state: GameState, side: string, vers
   if (!candidate) throw Error('Unknown ladder generation');
   return chooseChallenger(candidate, actions, Math.random, {
     ...position,
+    expectation: makeExpectation(engine, view, side, actions),
     turn: view.turn,
     control: controlState(engine.env(view)).hexes,
     current: (view.ext['sk1.move'] as { hex?: string } | undefined)?.hex,

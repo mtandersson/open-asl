@@ -8,6 +8,7 @@ import { SK_S7 } from '../packages/content/src/scenarios/skFree';
 import { hexesWhere } from '../packages/content/src/scenarios/areas';
 import { redactState } from '../packages/rules/src/sk1/known';
 import { controlState } from '../packages/rules/src/sk1/scenario';
+import { makeExpectation } from '../apps/web/src/ai/expectation';
 import { chooseChallenger } from '../apps/web/src/ai/challenger';
 
 import { Engine } from '../packages/engine/src/index';
@@ -63,6 +64,7 @@ function play(job: Job, pick: Pick = chooseChallenger): Result {
       let calls = 0;
       const options = structuredClone(legal);
       const context = {
+        expectation: makeExpectation(engine, view, side, options),
         side: actor,
         phase: view.phase,
         turn: view.turn,

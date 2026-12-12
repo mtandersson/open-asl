@@ -2,7 +2,12 @@ import type { Action } from '@asl/engine';
 import { chooseBaseline } from './baseline';
 import type { Position } from './candidates';
 
-type View = Position & { turn: number; control: Record<string, string>; current?: string };
+type View = Position & {
+  expectation?: (a: Action) => number | undefined;
+  turn: number;
+  control: Record<string, string>;
+  current?: string;
+};
 const cache = new Map<string, number>();
 function dist(a: string, b: string) {
   const k = a + '|' + b;
@@ -111,6 +116,10 @@ export function chooseChallenger(
       case 'fire':
       case 'defFire': {
         const d = a.decl as { units?: string[]; directors?: string[]; sw?: string[] };
+        if (version >= 3 && a.type === 'fire') {
+          const value = context.expectation?.(a);
+          if (value !== undefined) return 2 + 15 * value + 0.05 * (d.units?.length ?? 0);
+        }
         return 2 + (d.units?.length ?? 0) + (d.directors?.length ?? 0) + (d.sw?.length ?? 0);
       }
       case 'rally.rallyAll':
