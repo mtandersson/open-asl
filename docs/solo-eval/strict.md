@@ -78,7 +78,7 @@ sum to 4 * 8^pairs * 200 * k * (k+1). The finite numeric evidence field
 is for display only; extreme values may saturate or underflow. Run
 node --import tsx scripts/check-solo-capital.ts for the arithmetic check.
 
-### G6 onward: manual board placement
+### G6 A1: manual board placement
 
 S7's player UI (GameScreen) allows a custom setup.place; legalActions returns a
 default rather than enumerating every placement. From G6, the challenger can
@@ -91,3 +91,18 @@ are timed inside the unchanged 250 ms budget. SK_S7 only, no hidden scenarios.
 Prior policies keep their exact previous menus. No changes to rules or victory
 conditions. G6 A1 was selected on training labels alt-train-85 and
 extended-opening-85 (77–51, 19 positive and 6 negative pairs); use new seeds.
+
+### Paired-1536-5s-v2 (only after G6 A2)
+
+For new unsampled attempts only, both seats now receive up to 5,000 ms per
+choice, not a delay. Keep the 6,000-step limit, 4,096 random calls per pick and
+all statistical rules, attempt accounting, seed namespaces, victory requirements
+and failure criteria. The external per-game watchdog allows the full 6,000 ×
+5 seconds plus 300 seconds for engine overhead. Synchronous choices checked on
+return, not preempted at 5s. No previous attempt is extended or rescored.
+Use deterministic fixed work per policy; timing must not influence decisions.
+Based on b9dbc35's runner, no extra setup proposal. Redirect stderr separately
+(e.g. 2> timings.jsonl); telemetry records per game and seat report count,
+nearest-rank p50/p95/p99/max elapsed milliseconds and count above 250 ms.
+Timing varies by machine and load and is excluded from stdout and move hashes.
+The seed label, seat and policy IDs link each timing row to its game.

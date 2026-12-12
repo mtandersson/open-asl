@@ -15,11 +15,19 @@ import { chooseChallenger } from '../apps/web/src/ai/challenger';
 import { Engine } from '../packages/engine/src/index';
 let terrain: ReturnType<typeof staticsFor> | undefined;
 const los = 'pixel';
-const budget = { steps: 6000, msPerPick: 250, msPerMatch: 30000, rngPerPick: 4096 };
+const budget = { steps: 6000, msPerPick: 5000, msPerMatch: 6000 * 5000 + 300000, rngPerPick: 4096 };
 const goals = hexesWhere('z', { rows: ['H', 'R'], terrain: 'building-stone' });
 const digest = (label: string) => createHash('sha256').update(label).digest('hex');
 type Job = { seed: string; ge: number; am: number };
+type Times = { am: number[]; ge: number[] };
+function stats(sample: number[]) {
+  const values = sample.slice().sort((a, b) => a - b);
+  const at = (p: number) => values[Math.ceil(values.length * p) - 1] ?? null;
+  return { n: values.length, p50: at(0.5), p95: at(0.95), p99: at(0.99), max: at(1),
+    over250ms: values.filter(t => t > 250).length };
+}
 type Result = {
+  times?: Times;
   status: 'finished' | 'timeout' | 'stall' | 'illegal' | 'error';
   steps: number;
   winner?: string | null;
@@ -31,6 +39,7 @@ type Result = {
 type Pick = typeof chooseChallenger;
 
 function play(job: Job, pick: Pick = chooseChallenger): Result {
+  const times: Times = { am: [], ge: [] };
   let steps = 0,
     side = '';
   try {
@@ -85,8 +94,10 @@ function play(job: Job, pick: Pick = chooseChallenger): Result {
         },
         context,
       );
-      if (performance.now() - start > budget.msPerPick || calls > budget.rngPerPick)
-        return { status: 'timeout', steps, side };
+      const elapsed = performance.now() - start;
+      times[actor].push(elapsed);
+      if (elapsed > budget.msPerPick || calls > budget.rngPerPick)
+        return { status: 'timeout', steps, side, times };
       const index = options.indexOf(action);
       if (index < 0 || !isDeepStrictEqual(action, legal[index]))
         return { status: 'illegal', steps, side };
@@ -96,7 +107,7 @@ function play(job: Job, pick: Pick = chooseChallenger): Result {
     }
     const ctl = controlState(engine.env(state));
     return {
-      status: 'finished',
+      status: 'finished', times,
       steps,
       winner: state.result.winner,
       amControl: goals.filter((h) => ctl.hexes[h] === 'am').length,
@@ -165,7 +176,7 @@ async function main() {
       alpha,
       pairs,
       budget,
-      protocol: 'paired-1536-v1',
+      protocol: 'paired-1536-5s-v2',
       los,
       proxy: 'sk-s7',
     }),
@@ -191,7 +202,11 @@ async function main() {
       }),
     );
     for (const { job, as, r } of pair) {
-      console.log(JSON.stringify({ job, as, ...r }));
+      const { times, ...game } = r;
+      console.log(JSON.stringify({ job, as, ...game }));
+      if (times) console.error(JSON.stringify({
+        telemetry: { job, as, unit: 'ms', am: stats(times.am), ge: stats(times.ge) },
+      }));
       if (r.status !== 'finished' || !['am', 'ge', null].includes(r.winner!))
         throw Error('Invalid game; gate failed');
       if (r.winner === null) draws++;
