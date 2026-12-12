@@ -1,0 +1,10 @@
+{"version":3,"incumbent":2,"mode":"train","label":"solo-strict-v2/train/fixedA/","attempt":0,"alpha":0,"pairs":4,"budget":{"steps":6000,"msPerPick":250,"msPerMatch":30000,"rngPerPick":4096},"los":"pixel","proxy":"sk-s7"}
+{"job":{"seed":"solo-strict-v2/train/fixedA/1","am":3,"ge":2},"as":"am","status":"finished","steps":546,"winner":"ge","amControl":6,"hash":"f337e6c01945abd48e47785f4abf2058b7decd2218fe116dc22d00e78fcfa785"}
+{"job":{"seed":"solo-strict-v2/train/fixedA/1","am":2,"ge":3},"as":"ge","status":"finished","steps":505,"winner":"ge","amControl":6,"hash":"3c4f83d199cd0ec63d57350dd036eac17f992275ae09983bb447321e6c27015b"}
+{"job":{"seed":"solo-strict-v2/train/fixedA/2","am":3,"ge":2},"as":"am","status":"finished","steps":543,"winner":"ge","amControl":14,"hash":"c29e79fb60e94f40a58a948436c3d0a415afaae79fa9f34d626bd75e9a12a37e"}
+{"job":{"seed":"solo-strict-v2/train/fixedA/2","am":2,"ge":3},"as":"ge","status":"finished","steps":501,"winner":"ge","amControl":10,"hash":"5a7bd591b2f5f4389d576685c0ef07f80ef14d65e94438dd190e6772202f4ca0"}
+{"job":{"seed":"solo-strict-v2/train/fixedA/3","am":3,"ge":2},"as":"am","status":"finished","steps":620,"winner":"am","amControl":15,"hash":"9afb5e647694b470dac16b90005b4ac21b6538ae08406cedb3553de874c958b8"}
+{"job":{"seed":"solo-strict-v2/train/fixedA/3","am":2,"ge":3},"as":"ge","status":"finished","steps":541,"winner":"ge","amControl":14,"hash":"b7c126cfd5357b1e65131962e64cd56be5c1cfa3ab0feade0a19d9991d3a0fbd"}
+{"job":{"seed":"solo-strict-v2/train/fixedA/4","am":3,"ge":2},"as":"am","status":"finished","steps":601,"winner":"am","amControl":15,"hash":"ba32aa5ad6f17357b11388aa72100270ba7ad5ab07f74e1d0c029f90f7d52589"}
+{"job":{"seed":"solo-strict-v2/train/fixedA/4","am":2,"ge":3},"as":"ge","status":"finished","steps":570,"winner":"ge","amControl":13,"hash":"259402ba3424c4dbc1cfd4fdba766bd73e7457e888753c1b355ac7ef827eeae8"}
+{"summary":{"mode":"train","version":3,"incumbent":2,"attempt":0,"pairs":4,"wins":{"am":2,"ge":4},"losses":{"am":2,"ge":0},"positive":2,"negative":0,"draws":0,"evidence":2.71875,"alpha":0,"passes":false,"futile":false,"controlDelta":1.75}}

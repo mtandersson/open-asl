@@ -70,3 +70,15 @@ cumulative evidence and first-stopping constraints were rechecked.
 
 G4-A1 shutdown detail: 149 additional games were logged after the archived
 226-pair prefix before termination. All 601 games ineligible, no score used.
+
+## Generation 4, attempt 2
+
+* Frozen 91d68fbea53b2b475c9b893c12563b084b2915f6; L4 vs accepted L3
+  (G3-A4). New labels, no reuse of conditional G3-A5 holdout.
+* 29–5 at 17 pairs; am 13 vs 1, ge 16 vs 4; 12 positive, 0 negative,
+  5 neutral. All 34 games finished, 18,263 actions. E=1266.326 >1200.
+  Accepted. g4-a2.jsonl SHA256
+  f533509aad6e19172a5f241dc166a7a0bc41889011711a378df7907a1c06f297.
+* Compatibility: ran train 3 2 4 with fixedA and fixedB under both frozen
+  implementations (G3-A4 and G4-A2). Byte-identical JSONL for both labels,
+  including all 16 game action hashes. One copy of each file archived.
