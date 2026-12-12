@@ -46,3 +46,11 @@ Fresh namespace: `solo-strict-v2/gate/922546ed21967a40e8dacff876b278c8/`.
 Raw scores and policy timing: `all-6-2-k4.jsonl.gz` and `all-6-2-k4.time.jsonl.gz`.
 After gzip decompression, score log SHA256:
 `9101422968f6d8b0034788054489a02150172342707a3e06aec3cac21ef79d44`.
+
+### L6 vs L3 (k4)
+38–10 in 24 swapped pairs: +14, −0, 10 split.
+First crossing E=4806.3111 (threshold 4000), 23,253 decisions.
+Fresh namespace: `solo-strict-v2/gate/98aec4b91b7aa7294aa6341d2ad1e0e1/`.
+Raw scores and policy timing: `all-6-3-k4.jsonl.gz` and `all-6-3-k4.time.jsonl.gz`.
+After gzip decompression, score log SHA256:
+`a3d0d51211480773f2e285715be6fdcfefaf4954fa6a9e4fa4608f9fb1438a34`.
