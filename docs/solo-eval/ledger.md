@@ -99,3 +99,12 @@ Neither policy is promoted, and neither test can be extended.
 * train 4 3 4 fixed4 replayed byte-identically under G4-A2 and G5-A2.
   All eight individual game rows also repeated exactly with the future
   two-worker runner. Only one copy of the serial replay is archived.
+
+## Generation 5, attempt 3
+
+* Frozen 6f79259be955666f486665507bc62c6d1ecd9605 vs L4, original cap.
+  A3 scored 217–147 at 182 pairs (am 68 vs 33, ge 149 vs 114); 52 positive,
+  17 negative, 113 neutral. 186,328 actions; all games finished.
+  E=3005.333 >2400. Accepted as L5.
+  g5-a3.jsonl SHA256
+  1c8ed0b14d51415006d3f29a997c89148bd6ffff7a02ee92d228add9b05f9a01.
