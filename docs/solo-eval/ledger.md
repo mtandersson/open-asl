@@ -55,3 +55,18 @@ cumulative evidence and first-stopping constraints were rechecked.
   was only eligible if A3 passed. A3 failed; this attempt is ineligible
   regardless of results. Archive contains first 226 pairs only. Its alpha
   is spent. The next G4 test must use k >= 2. Current incumbent is L2.
+
+## Generation 3 attempts 4 and 5
+
+* A4, b121237f093b3a97132373b377aba183e9adcdf6 vs L2 on fresh labels,
+  218–134 at 176 pairs (am 124 vs 82, ge 94 vs 52). 67 positive, 25
+  negative, 84 neutral. 188,477 actions; E 5270.284 >4000. Passed; L3 is A4.
+  g3-a4.jsonl SHA256 0999d2a52575688ba85a8be572960d73f598c8a9df2bb37f6db947858a8181cc.
+* Conditional A5 7c3a822bb2ac8ced2075c84943393564418b2da0 vs L2 reached
+  43–13 at 28 pairs (E 9413.957 >6000) but is ineligible because A4 passed.
+  Alpha spent, never count this as a promotion. Must retest against A4 on
+  fresh seeds. g3-a5-ineligible.jsonl SHA256
+  f75a96f2186b7887b3fe9c599ae0833ebad66f037a14ddfc4f71bb39f31bfc93.
+
+G4-A1 shutdown detail: 149 additional games were logged after the archived
+226-pair prefix before termination. All 601 games ineligible, no score used.
