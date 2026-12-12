@@ -136,3 +136,22 @@ No policy computation is permitted outside the decision budget. Telemetry
 retains the earlier nested am/ge policy measurements and adds a distinct
 endToEnd.am/ge breakdown in ms; only endToEnd is enforced. L6 and earlier
 results are not rescored. All other stopping and pairing rules remain.
+
+### G7 attempt 1 (S7, trial 249)
+
+Freeze the same choice policy for every comparison. Use the existing L6 policy
+and proposal, then only for AM turns 1 and 6 try the ordinary manual Double
+Time option once on a chosen normal move start, just as offered by GameScreen.
+No change to the original menu, no hidden state, rule or seed input. The
+unchanged validator on the actor's public view must approve the proposal;
+otherwise return the original choice identically. Both real-time clocks
+include this validation. Earlier policies keep their original moves.
+
+The G7 code is only enabled in the strict runner until validation. Its three
+exploratory cohorts scored 19–13, 50–46 and 49–47 (total 118–106 in 112 pairs,
++12/−6, 94 split). The last 48 seeds were also used to compare a helper-token
+variant; that variant was not selected. These are training only, not a basis
+for promotion. Replay of the original 32 training games matched all raw game
+outputs byte for byte. Test first against L6 (k1, threshold 400); on success
+compare the same frozen policy to L1–5 using the extra bracket rules. Only
+an all-prior pass may replace the playable L6 default.

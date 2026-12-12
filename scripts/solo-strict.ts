@@ -1,3 +1,4 @@
+import { withTempo } from '../apps/web/src/ai/tempo';
 import { capital } from './solo-capital';
 import { fork, type ChildProcess } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
@@ -106,6 +107,7 @@ function play(job: Job, pick: Pick = chooseChallenger): Result {
         },
         context,
       );
+      const chosen = withTempo(job[actor], engine, view, actor, action);
       const elapsed = performance.now() - start;
       times[actor].push(elapsed);
       const index = options.indexOf(action);
@@ -115,8 +117,8 @@ function play(job: Job, pick: Pick = chooseChallenger): Result {
       endToEnd[actor].push(total);
       if (total > budget.msPerPick || calls > budget.rngPerPick)
         return { status: 'timeout', steps, side, times, endToEnd };
-      history.update(JSON.stringify(action) + '\n');
-      state = engine.submit(state, legal[index]!).state;
+      history.update(JSON.stringify(chosen) + '\n');
+      state = engine.submit(state, chosen === action ? legal[index]! : chosen).state;
       steps++;
     }
     const ctl = controlState(engine.env(state));

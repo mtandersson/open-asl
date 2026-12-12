@@ -1,3 +1,4 @@
+import { withTempo } from './tempo';
 import type { Engine, GameState } from '@asl/engine';
 import { SK_S7, hiddenPossible } from '@asl/content';
 import { casualtyVp, controlState, redactState, type VictoryCondition } from '@asl/rules';
@@ -33,7 +34,7 @@ export function chooseLocal(engine: Engine, state: GameState, side: string, vers
     const proposed = propose(actions[0], side, goals);
     if (proposed && !engine.validate(view, proposed)) actions.push(proposed);
   }
-  return chooseChallenger(candidate, actions, Math.random, {
+  const action = chooseChallenger(candidate, actions, Math.random, {
     ...position,
     amCvp: casualtyVp(engine.env(view), 'am'),
     expectation: makeExpectation(engine, view, side, actions, candidate >= 5),
@@ -41,4 +42,5 @@ export function chooseLocal(engine: Engine, state: GameState, side: string, vers
     control: controlState(engine.env(view)).hexes,
     current: (view.ext['sk1.move'] as { hex?: string } | undefined)?.hex,
   });
+  return withTempo(candidate, engine, view, side, action);
 }
