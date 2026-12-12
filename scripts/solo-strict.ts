@@ -176,7 +176,7 @@ async function main() {
       alpha,
       pairs,
       budget,
-      protocol: 'paired-1536-5s-v2',
+      protocol: 'paired-1536-5s-serial-v3',
       los,
       proxy: 'sk-s7',
     }),
@@ -190,17 +190,16 @@ async function main() {
   for (let i = 1; i <= pairs; i++) {
     const seed = label + i;
     let net = 0;
-    // Independent workers for the two seats. Never speculate beyond this pair.
-    const pair = await Promise.all(
-      (['am', 'ge'] as const).map(async (as, lane) => {
-        const job = {
-          seed,
-          am: as === 'am' ? version : incumbent,
-          ge: as === 'ge' ? version : incumbent,
-        };
-        return { job, as, r: await match(job, lane) };
-      }),
-    );
+    // Finish both seats in order on one worker, without speculative execution.
+    const pair = [];
+    for (const as of ['am', 'ge'] as const) {
+      const job = {
+        seed,
+        am: as === 'am' ? version : incumbent,
+        ge: as === 'ge' ? version : incumbent,
+      };
+      pair.push({ job, as, r: await match(job, 0) });
+    }
     for (const { job, as, r } of pair) {
       const { times, ...game } = r;
       console.log(JSON.stringify({ job, as, ...game }));

@@ -106,3 +106,11 @@ Based on b9dbc35's runner, no extra setup proposal. Redirect stderr separately
 nearest-rank p50/p95/p99/max elapsed milliseconds and count above 250 ms.
 Timing varies by machine and load and is excluded from stdout and move hashes.
 The seed label, seat and policy IDs link each timing row to its game.
+
+### Paired-1536-5s-serial-v3
+
+Supersedes v2 before first use: a single worker awaits am then ge for each
+pair. Run only one match across all experiments at a time; on Linux pin
+the runner and descendants to one allowed CPU (e.g. taskset -c 0 node ...).
+All other v2 rules unchanged. G6 A2 preserves its original 250 ms budget
+and labels; any resumed games after its 163-pair prefix are serial too.
