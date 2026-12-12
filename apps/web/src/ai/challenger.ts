@@ -66,6 +66,21 @@ export function chooseChallenger(
     memo.set(h, result);
     return result;
   }
+  const eligible = (h: string) => !own.includes(h) && !other.includes(h);
+  const ge = !am && version > 1;
+  const geScore = (h: string) => {
+    // Local crowding of scoring cells, not all cells.
+    let utility = 0;
+    for (const g of goals) {
+      const dh = dist(h, g);
+      if (dh > 4) continue;
+      const d = Math.min(20, ...other.map((x) => dist(x, g)));
+      const c = control[g] === 'am' ? 3 : 1;
+      const demand = Math.max(0, 7 - d);
+      utility += (c * demand) / (1 + dh * dh);
+    }
+    return utility - (goals.includes(h) ? 0 : 4) - (other.includes(h) ? 12 : 0);
+  };
   function rank(a: Action): number {
     const ids = Array.isArray(a.units) ? a.units.map(String) : [];
     const loc = pieces[ids[0] ?? '']?.loc;
@@ -80,12 +95,14 @@ export function chooseChallenger(
         );
       }
       case 'endPhase':
-        return phase === 'PFPh' && pursue ? 50 : 0;
+        return phase === 'PFPh' && (pursue || (ge && turn <= 3)) ? 50 : 0;
       case 'move.start':
-        return pursue ? 30 - ids.length : -1;
+        return pursue || ge ? 30 - ids.length : -1;
       case 'move.step':
       case 'advance':
         if (!to) return -10;
+        if (ge && origin)
+          return geScore(to) - geScore(origin) - (eligible(to) ? 0 : 30) - 0.1 * ids.length;
         if (!pursue) return !am && targets.includes(to) ? 5 : -1;
         return (origin ? scoreHex(to) - scoreHex(origin) : 100 + scoreHex(to)) - 0.1 * ids.length;
       case 'defPass':
