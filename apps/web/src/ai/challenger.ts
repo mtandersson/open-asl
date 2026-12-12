@@ -1,0 +1,119 @@
+import type { Action } from '@asl/engine';
+import { chooseBaseline } from './baseline';
+import type { Position } from './candidates';
+
+type View = Position & { turn: number; control: Record<string, string>; current?: string };
+const cache = new Map<string, number>();
+function dist(a: string, b: string) {
+  const k = a + '|' + b;
+  const old = cache.get(k);
+  if (old !== undefined) return old;
+  const parse = (h: string) => {
+    const m = /^z([A-Z]+)(\d+)$/.exec(h);
+    if (!m) throw Error('Not an S7 hex: ' + h);
+    const x = (m[1]!.length - 1) * 26 + m[1]!.charCodeAt(0) - 65;
+    return [x, Number(m[2]) - Math.floor(x / 2)] as const;
+  };
+  const [x, y] = parse(a),
+    [u, v] = parse(b);
+  const d = Math.max(Math.abs(x - u), Math.abs(y - v), Math.abs(x + y - u - v));
+  cache.set(k, d);
+  return d;
+}
+
+/** S7 only. Legal root then bounded abstract reply search, not an engine rollout. */
+export function chooseChallenger(
+  version: number,
+  actions: readonly Action[],
+  random: () => number,
+  context: View,
+): Action {
+  if (version === 0 || actions.length <= 1) return chooseBaseline(actions, random);
+  const { side, phase, turn, control, current, pieces = {}, goals = [] } = context;
+  const am = side === 'am';
+  const occupants = (friend: boolean) =>
+    Object.values(pieces).flatMap((p) =>
+      p.loc.kind === 'hex' && !p.tags.broken && (p.side === side) === friend ? [p.loc.hex] : [],
+    );
+  const own = occupants(true),
+    other = occupants(false);
+  const targets = goals.filter((g) => control[g] !== side);
+  const held = goals.length - targets.length;
+  const pursue = am && held < 15;
+  const memo = new Map<string, number>();
+  function scoreHex(h: string) {
+    const value = memo.get(h);
+    if (value !== undefined) return value;
+    // Keep at most eight possible future squares. Model the opponent's choice
+    // of which one to contest; our continuation may select a substitute.
+    const options = (targets.length ? targets : goals)
+      .map((g) => ({ g, d: dist(h, g) }))
+      .sort((a, b) => a.d - b.d)
+      .slice(0, 8);
+    let floor = Infinity;
+    for (const enemy of other.length ? other : ['']) {
+      let best = -Infinity;
+      for (const { g, d } of options) {
+        const pressure = enemy && dist(enemy, g) <= d ? 1 : 0;
+        best = Math.max(best, -4 * d - pressure);
+      }
+      floor = Math.min(floor, best);
+    }
+    const result =
+      (Number.isFinite(floor) ? floor : 0) +
+      (targets.includes(h) ? (turn >= 5 ? 12 : 8) : 0) -
+      own.filter((p) => p === h).length * 2;
+    memo.set(h, result);
+    return result;
+  }
+  function rank(a: Action): number {
+    const ids = Array.isArray(a.units) ? a.units.map(String) : [];
+    const loc = pieces[ids[0] ?? '']?.loc;
+    const origin = loc?.kind === 'hex' ? loc.hex : current;
+    const to = typeof a.to === 'string' ? a.to : '';
+    switch (a.type) {
+      case 'setup.place': {
+        const cells = Object.values(a.placements as Record<string, string>);
+        return (
+          new Set(cells).size +
+          cells.reduce((sum, h) => sum + (am ? scoreHex(h) : goals.includes(h) ? 5 : 0), 0)
+        );
+      }
+      case 'endPhase':
+        return phase === 'PFPh' && pursue ? 50 : 0;
+      case 'move.start':
+        return pursue ? 30 - ids.length : -1;
+      case 'move.step':
+      case 'advance':
+        if (!to) return -10;
+        if (!pursue) return !am && targets.includes(to) ? 5 : -1;
+        return (origin ? scoreHex(to) - scoreHex(origin) : 100 + scoreHex(to)) - 0.1 * ids.length;
+      case 'defPass':
+      case 'move.end':
+        return 0.1;
+      case 'fire':
+      case 'defFire': {
+        const d = a.decl as { units?: string[]; directors?: string[]; sw?: string[] };
+        return 2 + (d.units?.length ?? 0) + (d.directors?.length ?? 0) + (d.sw?.length ?? 0);
+      }
+      case 'rally.rallyAll':
+      case 'rally.selfRally':
+      case 'rally.rally':
+      case 'rally.repair':
+        return 5;
+      case 'move.cancel':
+      case 'move.drop':
+      case 'sw.destroy':
+      case 'rally.transfer':
+        return -100;
+      default:
+        return 0;
+    }
+  }
+  const scores = actions.map(rank);
+  const high = Math.max(...scores);
+  return chooseBaseline(
+    actions.filter((_, i) => scores[i] === high),
+    random,
+  );
+}
