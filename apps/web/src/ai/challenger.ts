@@ -106,7 +106,12 @@ export function chooseChallenger(
           const onward = collect
             ? Math.min(5, ...q.filter((h) => h !== g).map((h) => dist(g, h)))
             : 0;
-          return [g, 0.8 * onward];
+          return [
+            g,
+            version >= 5 && turn < 6
+              ? other.filter((p) => dist(p, g) <= 3).length * 2
+              : 0.8 * onward,
+          ];
         }),
       );
       const stress = (context.amCvp ?? 0) >= 5 && turn < 6 ? 2.5 : 1.0;
