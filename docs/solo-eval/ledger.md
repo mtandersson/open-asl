@@ -23,3 +23,24 @@
   eight negative sweeps; E 436.6661305607911 vs 400. Score 113–67, am 73/90
   vs 50/90 and ge 40/90 vs 17/90. All 180 games finished normally (87,633
   actions). Pass for S7 only.
+
+## Generation 3, attempts 1 and 2
+
+Both compared against L2 on separate fresh namespaces. A2 could only replace
+L2 if A1 failed. Both hit the 512-pair cap without qualifying. Neither is
+promoted. All 2,048 games finished with no logged failures.
+
+* Attempt 1: b4fd65b4178346c16a693c2d01424e9b5399015d, actor observation
+  included public analytical probabilities. Score 550–474; am 273 vs 235,
+  ge 277 vs 239, +120 / −82 / 310 neutral, 521,832 actions. E 6.056 < 400.
+  g3-a1.jsonl SHA256 4ee9a97b50487cc61a30189f7e1ca7d07046b0bc7c3a2841034428c4c97b619e.
+* Attempt 2: 82b22efa213feeeebca08ccb5b46c7ca790ff9b6, actor observation added
+  public points, not A1 probability helper. Score 546–478; am 303 vs 269,
+  ge 243 vs 209, +133 / −99 / 280 neutral, 550,904 actions. E 0.828 < 1200.
+  g3-a2.jsonl SHA256 6b072c5ec6abeacc9f0d1587cc2b43c0375c2bdbe63f74399f6634448482443d.
+
+A cloud restart interrupted A1 after 689 games and A2 after 287 games.
+Resumption used the original bundles and namespaces with prefix results
+fed back in order, replaying each final three games from scratch. Both
+original JSONL prefixes matched byte-for-byte, and all pair assignments,
+cumulative evidence and first-stopping constraints were rechecked.
