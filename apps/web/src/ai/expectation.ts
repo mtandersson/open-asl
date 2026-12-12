@@ -45,7 +45,7 @@ export function makeExpectation(
       (s, u) => s + 6 * u.elim + 3 * u.reduced + 1.5 * u.broken + 0.25 * u.pinned,
       0,
     );
-    if (extended && step && firstFireMode(env, d) === 'fpf') return 0;
+    if (extended && step && firstFireMode(env, d) === 'first') return score * 0.6;
     return score + 0.01 * odds.effect;
   };
 }
