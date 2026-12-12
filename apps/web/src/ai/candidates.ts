@@ -1,0 +1,49 @@
+import type { Action, Piece } from '@asl/engine';
+import { chooseBaseline } from './baseline';
+
+export interface Position {
+  side: string;
+  phase: string;
+  goals?: readonly string[];
+  pieces?: Readonly<Record<string, Piece>>;
+}
+
+// Offset-board approximation for ranking only; legality always comes from the engine.
+function distance(a: string, b: string): number {
+  const pos = (h: string) => {
+    const m = /^[a-z]+([A-Z]+)([0-9]+)$/.exec(h);
+    if (!m) return null;
+    const x = m[1]!.charCodeAt(0) - 65 + 26 * (m[1]!.length - 1);
+    return { x, y: Number(m[2]) - Math.floor(x / 2) };
+  };
+  if (a === b) return 0;
+  const p = pos(a), q = pos(b);
+  if (!p || !q) return 100;
+  const x = p.x - q.x, y = p.y - q.y;
+  return Math.max(Math.abs(x), Math.abs(y), Math.abs(x + y));
+}
+
+export function chooseCandidate(version: number, actions: readonly Action[], random: () => number, context?: Position): Action {
+  if (!Number.isInteger(version) || version < 0 || version > 1) throw new RangeError('Unknown policy');
+  if (version === 0 || actions.length < 2) return chooseBaseline(actions, random);
+  const goals = context?.goals ?? [];
+  const pieces = Object.values(context?.pieces ?? {});
+  const side = context?.side ?? actions[0]!.side;
+  const occupied = (friend: boolean) => pieces.flatMap(p =>
+    (p.side === side) === friend && p.loc.kind === 'hex' && !p.tags.broken ? [p.loc.hex] : []);
+  const own = occupied(true), other = occupied(false);
+  const minDist = (h: string, targets: readonly string[]) =>
+    targets.length ? Math.min(...targets.map(t => distance(h, t))) : 0;
+  const best = (scores: number[]) => Math.max(...scores);
+  function score(a: Action): number {
+    const to = typeof a.to === 'string' ? a.to : '';
+    const n = Array.isArray(a.units) ? a.units.length : 0;
+    const d = a.decl as {units?: string[]; sw?: string[]; directors?: string[]; target?: string} | undefined;
+    let value = 0;
+    if (version >= 1 && ['move.cancel', 'move.drop', 'sw.destroy', 'rally.transfer'].includes(a.type)) value -= 3;
+    return value;
+  }
+  const scores = actions.map(score);
+  const high = best(scores);
+  return chooseBaseline(actions.filter((_, i) => scores[i] === high), random);
+}
