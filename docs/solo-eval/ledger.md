@@ -119,3 +119,17 @@ Neither policy is promoted, and neither test can be extended.
   E=0.04632 <400. Stopped for futility, L5 retained.
   g6-a1.jsonl SHA256
   8b8f263f020794e181e5ef9279fc148b02289c8135ad443b33354a51227e9427.
+
+## Generation 6, attempt 2
+
+* Frozen b9dbc35e9a3d41e91104982e9d817eae86edb7d3 vs L5, no extra setup
+  action. A2 scored 1568–1504 after 1536 pairs (am 364 vs 332, ge 1204 vs
+  1172); 128 positive, 96 negative, 1312 neutral. All games finished in
+  1,515,221 actions; E=0.64314 <1200 at cap. No promotion.
+  Switched to serial CPU0 after pair 163, then recovered interrupted cloud
+  after pair 293; both times preserved seed namespace and 250 ms budget,
+  replayed final four games of previous prefix, verified byte-identical
+  prefixes. Replays counted only once.
+  g6-a2.jsonl SHA256
+  8861dd1b9904457490b9238c807b8587cef7710aab3ce65c11627241c2f7caae.
+  Stored losslessly as g6-a2.jsonl.gz; use gzip -dc g6-a2.jsonl.gz to recover the exact JSONL bytes before hashing.
