@@ -44,3 +44,14 @@ Resumption used the original bundles and namespaces with prefix results
 fed back in order, replaying each final three games from scratch. Both
 original JSONL prefixes matched byte-for-byte, and all pair assignments,
 cumulative evidence and first-stopping constraints were rechecked.
+
+## Generation 3 attempt 3 and ineligible conditional generation 4 attempt 1
+
+* A3, frozen 31f04255b38aa4e040090e4e36047cf64db0e9f3, 512 full pairs vs L2,
+  567–457 (am 297 vs 242, ge 270 vs 215), 159 positive / 104 negative /
+  249 neutral. All games finished, 543,626 actions. E=65.014 <2400. No promotion.
+  g3-a3.jsonl SHA256 5726f8498c90baf818b676d24abcebf1dcd361508ebb51fcb90aca6e1ab81e26.
+* Conditional G4 attempt 1 be7af05c4b2725d6b2074459b8b5cb6803341814 vs A3
+  was only eligible if A3 passed. A3 failed; this attempt is ineligible
+  regardless of results. Archive contains first 226 pairs only. Its alpha
+  is spent. The next G4 test must use k >= 2. Current incumbent is L2.
