@@ -3,7 +3,7 @@ import { SK_S7, hiddenPossible } from '@asl/content';
 import { casualtyVp, controlState, redactState, type VictoryCondition } from '@asl/rules';
 import { chooseCandidate } from './candidates';
 import { makeExpectation } from './expectation';
-import { chooseChallenger, propose } from './challenger';
+import { chooseChallenger } from './challenger';
 import { accepted } from './ladder';
 
 function controlGoals(condition: VictoryCondition): string[] {
@@ -29,10 +29,6 @@ export function chooseLocal(engine: Engine, state: GameState, side: string, vers
   if (version >= 0) return chooseCandidate(version, actions, Math.random, position);
   const candidate = accepted[-version - 1];
   if (!candidate) throw Error('Unknown ladder generation');
-  if (candidate >= 6 && actions[0]?.type === 'setup.place') {
-    const proposed = propose(actions[0], side, goals);
-    if (proposed && !engine.validate(view, proposed)) actions.push(proposed);
-  }
   return chooseChallenger(candidate, actions, Math.random, {
     ...position,
     amCvp: casualtyVp(engine.env(view), 'am'),

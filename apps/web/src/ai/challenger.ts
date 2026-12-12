@@ -1,4 +1,3 @@
-import { SK_S7 } from '@asl/content';
 import { boardHexes } from '@asl/content';
 import type { Action } from '@asl/engine';
 import { chooseBaseline } from './baseline';
@@ -37,8 +36,6 @@ export function chooseChallenger(
   random: () => number,
   context: View,
 ): Action {
-  if (version >= 6 && actions.length > 1 && actions[0]?.type === 'setup.place')
-    return actions[actions.length - 1]!;
   if (version === 0 || actions.length <= 1) return chooseBaseline(actions, random);
   const { side, phase, turn, control, current, pieces = {}, goals = [] } = context;
   const am = side === 'am';
@@ -140,6 +137,32 @@ export function chooseChallenger(
     }
     return route.get(h) ?? 80;
   }
+  // Use maximum bipartite matching on the actual one-step scoring menu.
+  if (version >= 6 && pursue && phase === 'APh') {
+    const edges = new Map<string, Action[]>();
+    for (const a of actions) {
+      if (a.type !== 'advance' || !Array.isArray(a.units) || a.units.length !== 1 ||
+          !targets.includes(String(a.to)) || other.includes(String(a.to))) continue;
+      const id = String(a.units[0]);
+      if (!/[.][0-9]/.test(pieces[id]?.defId ?? '')) continue;
+      edges.set(id, [...(edges.get(id) ?? []), a]);
+    }
+    const match = new Map<string,Action>();
+    function visit(id:string, seen:Set<string>): boolean {
+      for (const act of edges.get(id) ?? []) {
+        const to = String(act.to);
+        if (seen.has(to)) continue;
+        seen.add(to);
+        const old = match.get(to);
+        if (!old || (Array.isArray(old.units) && visit(String(old.units[0]), seen))) {
+          match.set(to,act); return true;
+        }
+      }
+      return false;
+    }
+    for (const id of edges.keys()) visit(id,new Set());
+    if (match.size) return chooseBaseline([...match.values()],random);
+  }
   function rank(a: Action): number {
     const ids = Array.isArray(a.units) ? a.units.map(String) : [];
     const loc = pieces[ids[0] ?? '']?.loc;
@@ -166,10 +189,13 @@ export function chooseChallenger(
         if (ge && origin)
           return geScore(to) - geScore(origin) - (eligible(to) ? 0 : 30) - 0.1 * ids.length;
         if (version >= 3 && pursue && origin) {
+          const reserve = version >= 6 && a.type === 'move.step' && turn >= 4
+            && targets.includes(to) && own.some(h=>h!==origin && dist(h,to)===1)
+            && targets.some(h=>dist(h,to)===1 && dist(h,origin)===1 && !other.includes(h)) ? 6 : 0;
           const crowded = own.includes(to) ? 4 : 0;
           const goal = targets.includes(to) && !other.includes(to) ? 6 : 0;
           return (
-            4 * (cost(origin) - cost(to)) +
+            4 * (cost(origin) - cost(to)) - reserve +
             goal -
             crowded -
             (other.includes(to) ? 25 : 0) -
@@ -211,30 +237,4 @@ export function chooseChallenger(
     actions.filter((_, i) => scores[i] === high),
     random,
   );
-}
-
-/** S7 only: propose one manual formation over the printed public cell sets.
- * It remains a proposal until the normal player validator accepts it. */
-export function propose(base: Action, actor: string, goals: readonly string[]) {
-  const group = SK_S7.forces.find((f) => f.side === actor);
-  if (!group || group.setup?.kind !== 'area') return undefined;
-  const cells = group.setup.hexes.slice();
-  const ids = Object.keys(base.placements as object);
-  const score = (h: string) => {
-    const row = Number(h.match(/[0-9]+$/)![0]);
-    const center = 2;
-    return actor === 'am'
-      ? (h.startsWith('zZ') ? 1000 : 0) - Math.abs(row - center)
-      : (goals.includes(h) ? 500 : 0) + h.charCodeAt(1) * 20 - Math.abs(row - center);
-  };
-  const ranked = cells.map((h) => ({ h, w: score(h) })).sort((a, b) => b.w - a.w);
-  const placements: Record<string, string> = {};
-  for (const id of ids) {
-    const used = Object.values(placements);
-    const utility = (h: string, w: number) =>
-      w - (actor === 'am' ? 0 : 10) * used.reduce((v, t) => v + (dist(h, t) === 1 ? 1 : 0), 0);
-    ranked.sort((a, b) => utility(b.h, b.w) - utility(a.h, a.w));
-    placements[id] = ranked.shift()!.h;
-  }
-  return { ...base, placements };
 }
