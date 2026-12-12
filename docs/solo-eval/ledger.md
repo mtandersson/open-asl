@@ -82,3 +82,20 @@ G4-A1 shutdown detail: 149 additional games were logged after the archived
 * Compatibility: ran train 3 2 4 with fixedA and fixedB under both frozen
   implementations (G3-A4 and G4-A2). Byte-identical JSONL for both labels,
   including all 16 game action hashes. One copy of each file archived.
+
+## Generation 5, attempts 1 and 2
+
+Both hit the original 512-pair cap, no crossing. All 2,048 games finished.
+Neither policy is promoted, and neither test can be extended.
+
+* A1 31bcf0e01d80be66d6fc6a5a54ad932ea756dab6: 547–477 (am 142 vs 107,
+  ge 405 vs 370), 100 positive, 65 negative, 347 neutral, 508,900 actions.
+  E=9.291 <400. g5-a1.jsonl SHA256
+  4719c5472a506ce352b7acb51a829d409084efe26be8035a79f2b012aede66a4.
+* A2 d5707e6499b8e5a23d0b055446f7a969dc886f3f: 562–462 (am 142 vs 92,
+  ge 420 vs 370), 114 positive, 64 negative, 334 neutral, 505,878 actions.
+  E=283.189 <1200. g5-a2.jsonl SHA256
+  366751d7163937bd11a89e2e4acfb121e2e978464ace572ef7ffa9d9bc5f5c06.
+* train 4 3 4 fixed4 replayed byte-identically under G4-A2 and G5-A2.
+  All eight individual game rows also repeated exactly with the future
+  two-worker runner. Only one copy of the serial replay is archived.
