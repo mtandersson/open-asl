@@ -45,3 +45,35 @@ random and zero in the direct v10 comparison limit the inference. The higher
 average count of objective hexes for v10 (+3.79 when playing am against v4)
 did not translate into extra wins. Do not reuse these holdouts for further
 selection or treat these results as evidence of ten consecutive improvements.
+
+## Local solo entry
+
+Use Node 22+ and the workspace package manager. From the repository root:
+
+    pnpm install --frozen-lockfile
+    pnpm --filter @asl/web dev
+
+Open the printed localhost address with path `/solo.html`, choose an opponent
+and a seat. Play normally or use **Play suggested move** for one legal action
+from the selected policy on your own turn. Pause/resume affects the computer
+seat only. This is a separate local development entry, not a production lobby
+feature. Reloading discards the game. It needs no account or Grogbot.
+
+S7 is a technical proxy because this checkout does not include S1. No S1
+assets or scenario rules were imported. The candidates are cumulative
+experiments, not ordered strength ratings. Versions 8 and 9 evaluate possible
+replies and sample contest for nearby goals on a simplified model; this is
+not full engine-tree search. They never roll forward the actual dice stream.
+
+## Independent browser-mode check
+
+    SOLO_LOS=pixel node --import tsx scripts/solo-eval.ts holdout 4
+
+The default game uses pixel visibility, not the grid used for screening.
+`pixel-games.jsonl` contains 96 game records in seed order from four disjoint
+shards (index modulo four). Only game rows were aggregated; per-shard summary
+guards rejected partial batches as expected. The combined check verified 48
+distinct fresh seeds with both seats, 33,194 actions and 96 completions.
+Every game was won by ge. The result is **48–48 with no informative pairs**.
+This does not reproduce the grid advantage or establish any strength ranking.
+Keep v0 as the conservative default; v4 remains available for manual trials.

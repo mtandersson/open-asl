@@ -11,6 +11,8 @@ import { redactState } from '../packages/rules/src/sk1/known';
 import { controlState } from '../packages/rules/src/sk1/scenario';
 import { chooseCandidate } from '../apps/web/src/ai/candidates';
 
+const los = process.env.SOLO_LOS === 'pixel' ? 'pixel' : 'grid';
+const namespace = los === 'pixel' ? 'solo-pixel-v1/' : 'solo-v1/';
 const budget = { steps: 6000, msPerPick: 250, msPerMatch: 30000, rngPerPick: 4096 };
 const goals = hexesWhere('z', { rows: ['H', 'R'], terrain: 'building-stone' });
 const digest = (label: string) => createHash('sha256').update(label).digest('hex');
@@ -31,7 +33,7 @@ function play(job: Job, pick: Pick = chooseCandidate): Result {
     side = '';
   try {
     if (hiddenPossible(SK_S7)) throw Error('S7 now allows hidden pieces; audit before continuing');
-    const game = newGame(SK_S7, digest('dice/' + job.seed), { los: 'grid' });
+    const game = newGame(SK_S7, digest('dice/' + job.seed), { los });
     const { engine } = game;
     const history = createHash('sha256');
     let state = game.state;
@@ -132,7 +134,7 @@ async function round(split: string, version: number, incumbent: number, pairs: n
     positive = 0,
     negative = 0;
   for (let i = 0; i < pairs; i++) {
-    const seed = 'solo-v1/' + split + '/' + version + '/' + i;
+    const seed = namespace + split + '/' + version + '/' + i;
     let net = 0;
     for (const as of ['am', 'ge'] as const) {
       const job = {
@@ -183,7 +185,7 @@ async function round(split: string, version: number, incumbent: number, pairs: n
 
 async function main() {
   const mode = process.argv[2];
-  console.log(JSON.stringify({ scenario: SK_S7.id, proxy: true, los: 'grid', budget, mode }));
+  console.log(JSON.stringify({ scenario: SK_S7.id, proxy: true, los, budget, mode }));
   if (mode === 'smoke') {
     const job = { seed: 'checks', am: 0, ge: 0 };
     const a = await match(job),
