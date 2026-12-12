@@ -22,8 +22,32 @@ describe('local S7 ladder', () => {
     expect(() => chooseLocal(engine, state, side, selected - 1)).toThrow();
     for (let id = selected; id <= 0; id++) {
       const action = chooseLocal(engine, state, side, id);
-      expect(engine.legalActions(state, side)).toContainEqual(action);
+      expect(engine.validate(state, action)).toBeNull();
+      // The setup menu lists a default placement only. L6 can instead
+      // choose the same manual placement action offered to a human.
+      if (id > -6 || action.type !== 'setup.place')
+        expect(engine.legalActions(state, side)).toContainEqual(action);
       expect(engine.submit(state, action).state.seq).toBeGreaterThan(state.seq);
     }
+  });
+  test('L6 supplies complete validated manual layouts for both seats', () => {
+    const { engine, state } = newGame(SK_S7, 'manual-layout');
+    let position = state;
+    const observed = new Set<string>();
+    for (let i = 0; i < 2; i++) {
+      const owner = engine.currentDecision(position)!.owner;
+      observed.add(owner);
+      const menu = engine.legalActions(position, owner);
+      const layout = chooseLocal(engine, position, owner, -6);
+      expect(layout.type).toBe('setup.place');
+      expect(menu).not.toContainEqual(layout);
+      expect(Object.keys(layout.placements as object).sort()).toEqual(
+        Object.keys(menu[0]!.placements as object).sort(),
+      );
+      expect(engine.validate(position, layout)).toBeNull();
+      expect(engine.validate(position, { ...layout, placements: {} })).not.toBeNull();
+      position = engine.submit(position, layout).state;
+    }
+    expect(observed).toEqual(new Set(['am', 'ge']));
   });
 });

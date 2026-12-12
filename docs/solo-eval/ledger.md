@@ -133,3 +133,16 @@ Neither policy is promoted, and neither test can be extended.
   g6-a2.jsonl SHA256
   8861dd1b9904457490b9238c807b8587cef7710aab3ce65c11627241c2f7caae.
   Stored losslessly as g6-a2.jsonl.gz; use gzip -dc g6-a2.jsonl.gz to recover the exact JSONL bytes before hashing.
+
+## Generation 6, attempt 3
+
+* Frozen 923a45a27139bb4015ea3c47d9ca0bf8c4582689 vs L5, serial v3, 5s
+  ceiling for both, one CPU, L6-only manual proposal. Accepted L6 on S7
+  with 341–265 after 303 pairs (am 63 vs 25, ge 278 vs 240); 60 positive,
+  22 negative, 221 neutral. E=2488 >2400. All games finished. Recovered
+  after pair 114, replayed final four games of previous prefix, verified
+  byte-identical prefix. No double-counting. Separate g6-a3.time.jsonl
+  contains first observed seat timings for each game: max 244.203 ms,
+  0 of 289,630 picks above 250 ms.
+  g6-a3.jsonl SHA256
+  04bbe104a1528165dfd7e004fb763404ae2a227a456ab0edf12795cb72ad19e1.
