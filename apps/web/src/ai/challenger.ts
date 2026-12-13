@@ -85,6 +85,8 @@ export function chooseChallenger(
   const eligible = (h: string) => !own.includes(h) && !other.includes(h);
   const ge = !am && version > 1;
   const ownedByAM = goals.filter((h) => control[h] === 'am').length;
+  // L10 trial 1: switch phases only at the public scoring threshold.
+  const shiftPhase = ownedByAM >= (version >= 10 ? 15 : 10);
   const geScore = (h: string) => {
     // Local crowding of scoring cells, not all cells.
     let utility = 0;
@@ -195,12 +197,12 @@ export function chooseChallenger(
         );
       }
       case 'endPhase':
-        return phase === 'PFPh' && (pursue || (ge && (version >= 5 ? ownedByAM > 9 : turn <= 3)))
+        return phase === 'PFPh' && (pursue || (ge && (version >= 5 ? shiftPhase : turn <= 3)))
           ? 50
           : 0;
       case 'move.start':
         if (version === 3 && pursue && origin) return 30 - ids.length - Math.min(20, cost(origin));
-        return pursue || (ge && (version < 5 || ownedByAM > 9)) ? 30 - ids.length : -1;
+        return pursue || (ge && (version < 5 || shiftPhase)) ? 30 - ids.length : -1;
       case 'move.step':
       case 'advance':
         if (!to) return -10;
@@ -210,11 +212,19 @@ export function chooseChallenger(
           const reserve = version >= 7 && a.type === 'move.step' && turn >= 4
             && targets.includes(to) && own.some(h=>h!==origin && dist(h,to)===1)
             && targets.some(h=>dist(h,to)===1 && dist(h,origin)===1 && !other.includes(h)) ? 6 : 0;
+          // Share the value of nearby points among equally close claimants.
+          const crowdPotential=(h:string)=>targets.reduce((sum,g)=>{
+            const d=dist(h,g);
+            if(d>3||other.includes(g))return sum;
+            const claims=own.filter(x=>x!==origin && dist(x,g)<=d).length;
+            return sum+1/((1+d)*(1+claims));
+          },0);
+          const delta = version>=10 ? 5*(crowdPotential(to)-crowdPotential(origin)) : 0;
           const crowded = own.includes(to) ? 4 : 0;
           const goal = targets.includes(to) && !other.includes(to) ? (version >= 9 ? 2 : 6) : 0;
           return (
             4 * (cost(origin, origin) - cost(to, origin)) - reserve +
-            goal -
+            goal + delta -
             crowded -
             (other.includes(to) ? 25 : 0) -
             0.1 * ids.length
@@ -275,7 +285,7 @@ export function propose(base: Action, actor: string, goals: readonly string[], v
       ids.forEach((id, index) => {
         const i = Math.floor(index / 2);
         const edge = i % 2 === 0 ? i / 2 : lanes.length - 1 - Math.floor(i / 2);
-        placements[id] = lanes[(version >= 10 ? i * 7 + 1 : edge + 1) % lanes.length]!;
+        placements[id] = lanes[(edge + 1) % lanes.length]!;
       });
       return { ...base, placements };
     }

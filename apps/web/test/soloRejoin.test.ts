@@ -47,7 +47,7 @@ test('S7 L9 spacing is a valid AM arrangement, with unchanged GE and past layout
   expect(engine.submit(next, arranged).state).toBeDefined();
 });
 
-test('S7 L10 stride produces six distinct legal AM slots while retaining GE layout', () => {
+test('S7 L10 retains six distinct legal AM slots while retaining GE layout', () => {
   const goals = SK_S7.victory.flatMap(scores);
   const { engine, state } = newGame(SK_S7, 'stride');
   const view = redactState(engine, state, 'ge');
@@ -58,7 +58,7 @@ test('S7 L10 stride produces six distinct legal AM slots while retaining GE layo
   const amView = redactState(engine, next, 'am');
   const option = engine.legalActions(amView, 'am')[0]!;
   const arranged = propose(option, 'am', goals, 10)!;
-  expect(arranged).not.toEqual(propose(option, 'am', goals, 9));
+  expect(arranged).toEqual(propose(option, 'am', goals, 9));
   expect(new Set(Object.values(arranged.placements as Record<string,string>)).size).toBe(6);
   expect(engine.validate(amView, arranged)).toBeNull();
   expect(engine.submit(next, arranged).state).toBeDefined();
