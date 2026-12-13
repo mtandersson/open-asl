@@ -184,6 +184,15 @@ export function chooseChallenger(
     const loc = pieces[ids[0] ?? '']?.loc;
     const origin = loc?.kind === 'hex' ? loc.hex : current;
     const to = typeof a.to === 'string' ? a.to : '';
+    // S7 generation 8: rank only the choices already in the RtPh menu.
+    if (version >= 8 && a.type === 'rout.stop') return 2;
+    if (version >= 8 && a.type === 'rout.step') {
+      const helper = Object.values(pieces).some(
+        p => p.side === side && p.loc.kind === 'hex' && p.loc.hex === to &&
+          p.defId.includes('.L') && !p.tags.broken,
+      );
+      return 2 + (a.lowCrawl ? 1 : 0) + 6 * (Number(goals.includes(to)) + Number(helper));
+    }
     switch (a.type) {
       case 'setup.place': {
         const cells = Object.values(a.placements as Record<string, string>);
