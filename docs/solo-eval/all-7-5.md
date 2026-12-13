@@ -9,9 +9,18 @@ Original result stream SHA256:
 c0ce6b8b4214f199aaa0c35c107a83a5eb1b36f3f3ac07901935bf9b668e4184.
 
 The cloud workspace rolled back after verification and before publication.
-Raw L5 replay is pending at this checkpoint. Any replay timing will be new,
+The complete replay now matches the original SHA256 exactly. Timings are new,
 and no replay counts as additional evidence.
 
 G7 defeated L1–6 in six separate tests (4,788 games) on S7 only. TypeScript,
 eight focused tests and a Chromium smoke check of both seats, suggested move,
 pause/resume and exit passed before rollback. No full browser match or S1 claim.
+
+Reconstruct the original results in this directory with:
+~~~sh
+gzip -dc all-7-5.[0-9]*.jsonl.gz | sha256sum
+gzip -dc all-7-5.time.*.jsonl.gz | wc -l
+~~~
+Expected results digest above; 2,208 new individual timing rows (non-game
+progress lines excluded). Only the recorded gate salt was supplied instead of
+drawing a fresh label. Same frozen binary and serialized CPU0 execution.
