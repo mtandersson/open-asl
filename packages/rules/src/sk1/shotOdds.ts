@@ -183,7 +183,6 @@ export function shotOdds(env: QueryEnv, attack: FireAttackCtx): ShotOdds {
   };
   const start = (p: Piece): Dist => ({ ...zero(), [isBroken(p) ? 'broken' : 'none']: 1 });
   const only = (k: keyof Dist): Dist => ({ ...zero(), [k]: 1 });
-  const scale = (d: Dist, w: number): Dist => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v * w])) as Dist;
   const sum = (x: Dist, y: Dist): Dist => Object.fromEntries(Object.keys(x).map((k) => [k, x[k as keyof Dist] + y[k as keyof Dist]])) as Dist;
   /**
    * One unit's own result: `picked` says whether it is the unit a K Casualty Reduces or one a KIA eliminates (the picks are
@@ -231,10 +230,32 @@ export function shotOdds(env: QueryEnv, attack: FireAttackCtx): ShotOdds {
   /** Every way to pick `n` of `xs`, equally likely (the random selection of a K or KIA, SK1 3.2.1). */
   const choose = <T,>(xs: T[], n: number): T[][] => (n === 0 ? [[]] : n > xs.length ? [] : [...choose(xs.slice(1), n - 1).map((c) => [xs[0]!, ...c]), ...choose(xs.slice(1), n)]);
 
+  // Repeated rolls can produce exactly the same ordered per-piece outcomes.
+  // Replay individual picking contributions in the original order, never
+  // multiply totals by a frequency: rounding can change a decision tie.
+  const repeats = new Map<string, { p: Piece; d: Dist }[]>();
+  const accumulate = (p: Piece, d: Dist) => {
+    const u = units[p.id]!;
+    u.elim += d.elim / 36;
+    u.reduced += (d.reduced + d.reducedBroken) / 36;
+    u.broken += (isBroken(p) ? 0 : d.broken) / 36;
+    u.pinned += d.pinned / 36;
+  };
   for (const [a, b] of ROLLS) {
     const col = colOf(a, b);
     if (col === null) continue;
     const resOf = (p: Piece) => ift(col, a + b + drm + unitDrm[p.id]!);
+    const key = targets.map(p => {
+      const r = resOf(p);
+      return r.kind + ':' + (r.n ?? '');
+    }).join('|');
+    const previous = repeats.get(key);
+    if (previous) {
+      for (const item of previous) accumulate(item.p, item.d);
+      continue;
+    }
+    const increments: { p: Piece; d: Dist }[] = [];
+    repeats.set(key, increments);
     // The units that got the same result share it: one K, or a KIA's number, picked at random among them.
     const groups = new Map<number, Piece[]>();
     for (const p of targets) groups.set(unitDrm[p.id]!, [...(groups.get(unitDrm[p.id]!) ?? []), p]);
@@ -271,27 +292,39 @@ export function shotOdds(env: QueryEnv, attack: FireAttackCtx): ShotOdds {
       }
 
       for (const p of targets) {
-        let d = zero();
+        const d = zero();
+        // Scoped to one piece, result and picking. Reuse identical fate
+        // transitions for branches that differ only in unrelated outcomes.
+        const roots = new Map<keyof Dist | number, Dist>();
+        const transitions = new Map<Dist, Map<string, Dist>>();
+        const leader = !!smc(env, p);
+        const ordered = isGoodOrder(env, p);
+        const moraleByState = [moraleAs(p, false), moraleAs(p, true)] as const;
         for (const br of branches) {
-          let own = smc(env, p) ? only(br.fate.get(p.id)!) : ownResult(p, resOf(p), picked.has(p.id), lentBy(br.lenders, p));
+          const fate = leader ? br.fate.get(p.id)! : lentBy(br.lenders, p);
+          let own: Dist = roots.get(fate) ?? (typeof fate === 'number'
+            ? ownResult(p, resOf(p), picked.has(p.id), fate) : only(fate));
+          roots.set(fate, own);
           // Each Leader Loss check this unit is below, in turn (a leader broken by one causing another is left out).
           for (const loss of br.losses) {
             // Only his own side's units check, and a LLTC only those in Good Order (SK1 3.2.1; `flushLeaderLoss`).
-            if (loss.from === p.id || loss.side !== p.side || (loss.kind === 'LLTC' && !isGoodOrder(env, p))) continue;
+            if (loss.from === p.id || loss.side !== p.side || (loss.kind === 'LLTC' && !ordered)) continue;
+            const signature = loss.kind + ':' + loss.morale + ':' + loss.mod;
+            let edges = transitions.get(own);
+            if (!edges) transitions.set(own, edges = new Map<string, Dist>());
+            const cached = edges.get(signature);
+            if (cached) { own = cached; continue; }
             // Only those below the leader's Morale check, as they stand by then (broken, a unit checks on its broken side).
             const below = { ...zero() };
             const rest = { ...zero() };
-            for (const k of STATES) (k !== 'elim' && moraleAs(p, k === 'broken' || k === 'reducedBroken') < loss.morale ? below : rest)[k] = own[k];
+            for (const k of STATES) (k !== 'elim' && moraleByState[k === 'broken' || k === 'reducedBroken' ? 1 : 0] < loss.morale ? below : rest)[k] = own[k];
             own = sum(rest, loss.kind === 'LLMC' ? mcOn(below, p, loss.mod) : ptcOn(below, p, loss.mod));
+            edges.set(signature, own);
           }
-          d = sum(d, scale(own, br.p));
+          for (const k of STATES) d[k] += own[k] * br.p;
         }
-        const u = units[p.id]!;
-        u.elim += d.elim / 36;
-        u.reduced += (d.reduced + d.reducedBroken) / 36;
-        // A unit broken before the attack and left so is no new harm.
-        u.broken += (isBroken(p) ? 0 : d.broken) / 36;
-        u.pinned += d.pinned / 36;
+        increments.push({ p, d });
+        accumulate(p, d);
       }
     }
   }
