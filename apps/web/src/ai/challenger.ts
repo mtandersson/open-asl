@@ -184,15 +184,6 @@ export function chooseChallenger(
     const loc = pieces[ids[0] ?? '']?.loc;
     const origin = loc?.kind === 'hex' ? loc.hex : current;
     const to = typeof a.to === 'string' ? a.to : '';
-    // S7 generation 8: rank only the choices already in the RtPh menu.
-    if (version >= 8 && a.type === 'rout.stop') return 2;
-    if (version >= 8 && a.type === 'rout.step') {
-      const helper = Object.values(pieces).some(
-        p => p.side === side && p.loc.kind === 'hex' && p.loc.hex === to &&
-          p.defId.includes('.L') && !p.tags.broken,
-      );
-      return 2 + (a.lowCrawl ? 1 : 0) + 6 * (Number(goals.includes(to)) + Number(helper));
-    }
     switch (a.type) {
       case 'setup.place': {
         const cells = Object.values(a.placements as Record<string, string>);
@@ -272,6 +263,33 @@ export function propose(base: Action, actor: string, goals: readonly string[], v
   const cells = group.setup.hexes.slice();
   if (version >= 7 && actor === "am") cells.push(...group.setup.hexes);
   const ids = Object.keys(base.placements as object);
+  // S7 only. Bound the facility-location approximation by four exchange sweeps.
+  // The area and scoring cells are public. No other player's setup is needed.
+  if (version >= 8 && actor === 'ge' && ids.length >= 4) {
+    const sites = goals.filter(h => cells.includes(h));
+    if (sites.length >= ids.length) {
+      const weights = sites.map(h => Math.pow(0.6, 'R'.charCodeAt(0) - h.charCodeAt(1)));
+      const loss = (centers: readonly string[]) => sites.reduce((sum, g, i) =>
+        sum + weights[i]! * Math.pow(Math.min(...centers.map(x => dist(g, x))), 2), 0);
+      const best = (centers: readonly string[]) => sites
+        .filter(h => !centers.includes(h))
+        .map(h => ({ h, cost: loss([...centers, h]) }))
+        .sort((a, b) => a.cost - b.cost)[0]!.h;
+      const centers: string[] = [];
+      while (centers.length < ids.length - 2) centers.push(best(centers));
+      for (let sweep = 0; sweep < 4; sweep++) {
+        const before = loss(centers);
+        for (let i = 0; i < centers.length; i++)
+          centers[i] = best(centers.filter((_, j) => j !== i));
+        if (loss(centers) >= before) break;
+      }
+      const mass = (h: string) => sites.reduce((sum, g, i) =>
+        sum + weights[i]! / (1 + dist(h, g) ** 2), 0);
+      centers.sort((a, b) => mass(b) - mass(a));
+      centers.push(...centers.slice(0, 2));
+      return { ...base, placements: Object.fromEntries(ids.map((id, i) => [id, centers[i]!])) };
+    }
+  }
   const score = (h: string) => {
     const row = Number(h.match(/[0-9]+$/)![0]);
     const center = actor === "am" ? 2 : 3;

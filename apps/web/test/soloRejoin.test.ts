@@ -1,18 +1,29 @@
 import { expect, test } from 'vitest';
-import type { Action, Piece } from '@asl/engine';
-import { chooseChallenger } from '../src/ai/challenger';
+import { newGame, SK_S7 } from '@asl/content';
+import { redactState, type VictoryCondition } from '@asl/rules';
+import { propose } from '../src/ai/challenger';
 
-test('G8 ranks existing RtPh menu entries on either side without modifying G7', () => {
-  for (const side of ['am', 'ge']) {
-    const helper = { defId: side + '.L80', side, tags: {}, loc: { kind: 'hex', hex: 'zQ1' } } as Piece;
-    const view = { side, phase: 'RtPh', turn: 3, control: {}, goals: ['zR1'], pieces: { helper } };
-    const stop = { type: 'rout.stop' } as Action;
-    const step = { type: 'rout.step', to: 'zQ1' } as Action;
-    const goal = { type: 'rout.step', to: 'zR1', lowCrawl: true } as Action;
-    const menu = Object.freeze([stop, step, goal]);
-    expect(chooseChallenger(7, menu, () => 0, view)).toBe(stop);
-    expect(chooseChallenger(8, menu, () => 0, view)).toBe(goal);
-    expect(chooseChallenger(8, [stop, step], () => 0, view)).toBe(step);
-    expect(chooseChallenger(8, [stop, step], () => 0, { ...view, pieces: {} })).toBe(stop);
-  }
+function scores(c: VictoryCondition): string[] {
+  if (c.kind === 'controlHexes') return c.hexes;
+  return c.kind === 'all' || c.kind === 'any' ? c.of.flatMap(scores) : [];
+}
+
+test('S7 G8 layout is deterministic, legal in the player view and accepted on submit', () => {
+  const goals = SK_S7.victory.flatMap(scores);
+  const { engine, state } = newGame(SK_S7, 'medoids');
+  const view = redactState(engine, state, 'ge');
+  const base = engine.legalActions(view, 'ge')[0]!;
+  const old = propose(base, 'ge', goals, 7)!;
+  const candidate = propose(base, 'ge', goals, 8)!;
+  expect(old).toEqual(propose(base, 'ge', goals, 6));
+  expect(candidate).not.toEqual(old);
+  expect(candidate).toEqual(propose(base, 'ge', goals, 8));
+  const values = Object.values(candidate.placements as Record<string, string>);
+  expect(values.every(h => goals.includes(h))).toBe(true);
+  expect(new Set(values).size).toBe(values.length - 2);
+  expect(engine.validate(view, candidate)).toBeNull();
+  const next = engine.submit(state, candidate).state;
+  expect(engine.currentDecision(next)?.owner).toBe('am');
+  const am = engine.legalActions(redactState(engine, next, 'am'), 'am')[0]!;
+  expect(propose(am, 'am', goals, 8)).toEqual(propose(am, 'am', goals, 7));
 });
