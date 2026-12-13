@@ -1,3 +1,4 @@
+import { choosePhase2V12 } from '../apps/web/src/ai/phase2v12';
 import { withTempo } from '../apps/web/src/ai/tempo';
 import { capital } from './solo-balanced-capital';
 import { choosePhase2, proposePhase2 } from '../apps/web/src/ai/phase2';
@@ -122,7 +123,7 @@ function play(job: Job, pick: Pick = chooseChallenger): Result {
           options.push(structuredClone(proposed));
         }
       }
-      const action = (job[actor] > 10 ? choosePhase2 : pick)(
+      const action = (job[actor] === 12 ? choosePhase2V12 : job[actor] > 10 ? choosePhase2 : pick)(
         job[actor],
         options,
         () => {
