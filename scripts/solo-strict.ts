@@ -9,7 +9,7 @@ import { mulberry } from '../packages/content/src/randomPlay';
 import { SK_S7 } from '../packages/content/src/scenarios/skFree';
 import { hexesWhere } from '../packages/content/src/scenarios/areas';
 import { redactState } from '../packages/rules/src/sk1/known';
-import { controlState, casualtyVp } from '../packages/rules/src/sk1/scenario';
+import { controlState, achieved, casualtyVp } from '../packages/rules/src/sk1/scenario';
 import { makeExpectation } from '../apps/web/src/ai/expectation';
 import { chooseChallenger, propose } from '../apps/web/src/ai/challenger';
 
@@ -78,6 +78,7 @@ function play(job: Job, pick: Pick = chooseChallenger): Result {
       let calls = 0;
       const options = structuredClone(legal);
       const context = {
+        met: job[actor] >= 7 && view.turn === 6 && achieved(engine.env(view), SK_S7.victory[0]!),
         amCvp: casualtyVp(engine.env(view), 'am'),
         expectation: makeExpectation(engine, view, side, options, job[actor] >= 5),
         side: actor,
@@ -92,7 +93,7 @@ function play(job: Job, pick: Pick = chooseChallenger): Result {
       // Human setup allows manual layouts which legalActions does not enumerate.
       // Charge the proposal and public validation to the challenger's time budget.
       if (job[actor] >= 6 && options[0]?.type === 'setup.place') {
-        const proposed = propose(options[0], actor, goals);
+        const proposed = propose(options[0], actor, goals, job[actor]);
         if (proposed && !engine.validate(view, proposed)) {
           legal.push(proposed);
           options.push(structuredClone(proposed));

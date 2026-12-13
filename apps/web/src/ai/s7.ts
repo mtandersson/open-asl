@@ -1,7 +1,7 @@
 import { withTempo } from './tempo';
 import type { Engine, GameState } from '@asl/engine';
 import { SK_S7, hiddenPossible } from '@asl/content';
-import { casualtyVp, controlState, redactState, type VictoryCondition } from '@asl/rules';
+import { achieved, casualtyVp, controlState, redactState, type VictoryCondition } from '@asl/rules';
 import { chooseCandidate } from './candidates';
 import { makeExpectation } from './expectation';
 import { chooseChallenger, propose } from './challenger';
@@ -31,11 +31,12 @@ export function chooseLocal(engine: Engine, state: GameState, side: string, vers
   const candidate = accepted[-version - 1];
   if (!candidate) throw Error('Unknown ladder generation');
   if (candidate >= 6 && actions[0]?.type === 'setup.place') {
-    const proposed = propose(actions[0], side, goals);
+    const proposed = propose(actions[0], side, goals, candidate);
     if (proposed && !engine.validate(view, proposed)) actions.push(proposed);
   }
   const action = chooseChallenger(candidate, actions, Math.random, {
     ...position,
+    met: candidate >= 7 && view.turn === 6 && achieved(engine.env(view), SK_S7.victory[0]!),
     amCvp: casualtyVp(engine.env(view), 'am'),
     expectation: makeExpectation(engine, view, side, actions, candidate >= 5),
     turn: view.turn,
