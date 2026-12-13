@@ -85,8 +85,6 @@ export function chooseChallenger(
   const eligible = (h: string) => !own.includes(h) && !other.includes(h);
   const ge = !am && version > 1;
   const ownedByAM = goals.filter((h) => control[h] === 'am').length;
-  // L10 trial 1: switch phases only at the public scoring threshold.
-  const shiftPhase = ownedByAM >= (version >= 10 ? 15 : 10);
   const geScore = (h: string) => {
     // Local crowding of scoring cells, not all cells.
     let utility = 0;
@@ -183,6 +181,12 @@ export function chooseChallenger(
     for (const id of edges.keys()) visit(id,new Set());
     if (match.size) return chooseBaseline([...match.values()],random);
   }
+  // Price the optional action by scarce token identities. Estimate
+  // continuation value with one compatible disjoint legal option.
+  const portfolios = version>=10 ? actions.filter(x=>x.type==='fire'||x.type==='defFire').slice(0,24).map(x=>{
+    const row=x.decl as {units?:string[],target?:string};
+    return {x,t:row.target,ids:row.units??[],v:context.expectation?.(x)??0};
+  }):[];
   function rank(a: Action): number {
     const ids = Array.isArray(a.units) ? a.units.map(String) : [];
     const loc = pieces[ids[0] ?? '']?.loc;
@@ -197,12 +201,12 @@ export function chooseChallenger(
         );
       }
       case 'endPhase':
-        return phase === 'PFPh' && (pursue || (ge && (version >= 5 ? shiftPhase : turn <= 3)))
+        return phase === 'PFPh' && (pursue || (ge && (version >= 5 ? ownedByAM > 9 : turn <= 3)))
           ? 50
           : 0;
       case 'move.start':
         if (version === 3 && pursue && origin) return 30 - ids.length - Math.min(20, cost(origin));
-        return pursue || (ge && (version < 5 || shiftPhase)) ? 30 - ids.length : -1;
+        return pursue || (ge && (version < 5 || ownedByAM > 9)) ? 30 - ids.length : -1;
       case 'move.step':
       case 'advance':
         if (!to) return -10;
@@ -212,19 +216,11 @@ export function chooseChallenger(
           const reserve = version >= 7 && a.type === 'move.step' && turn >= 4
             && targets.includes(to) && own.some(h=>h!==origin && dist(h,to)===1)
             && targets.some(h=>dist(h,to)===1 && dist(h,origin)===1 && !other.includes(h)) ? 6 : 0;
-          // Share the value of nearby points among equally close claimants.
-          const crowdPotential=(h:string)=>targets.reduce((sum,g)=>{
-            const d=dist(h,g);
-            if(d>3||other.includes(g))return sum;
-            const claims=own.filter(x=>x!==origin && dist(x,g)<=d).length;
-            return sum+1/((1+d)*(1+claims));
-          },0);
-          const delta = version>=10 ? 5*(crowdPotential(to)-crowdPotential(origin)) : 0;
           const crowded = own.includes(to) ? 4 : 0;
           const goal = targets.includes(to) && !other.includes(to) ? (version >= 9 ? 2 : 6) : 0;
           return (
             4 * (cost(origin, origin) - cost(to, origin)) - reserve +
-            goal + delta -
+            goal -
             crowded -
             (other.includes(to) ? 25 : 0) -
             0.1 * ids.length
@@ -239,6 +235,12 @@ export function chooseChallenger(
       case 'defFire': {
         const d = a.decl as { units?: string[]; directors?: string[]; sw?: string[] };
         if (version >= 3 && (a.type === 'fire' || version >= 4)) {
+          const option = portfolios.find(o=>o.x===a);
+          if(option){
+            const reserve=Math.max(0,...portfolios.filter(q=>q.t!==option.t&&!q.ids.some(i=>option.ids.includes(i))).map(q=>q.v));
+            if(a.type==='defFire'&&option.v<0.4)return 0;
+            return 2+15*(option.v+0.85*reserve)-.01*option.ids.length;
+          }
           const value = context.expectation?.(a);
           if (a.type === 'defFire' && (value ?? 0) < 0.25) return 0;
           if (value !== undefined) return 2 + 15 * value + 0.05 * (d.units?.length ?? 0);
