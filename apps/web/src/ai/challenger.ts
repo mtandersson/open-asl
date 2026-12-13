@@ -98,8 +98,10 @@ export function chooseChallenger(
     }
     return utility - (goals.includes(h) ? 0 : 4) - (other.includes(h) ? 12 : 0);
   };
-  let route: Map<string, number> | undefined;
-  function cost(h: string) {
+  const fields = new Map<string, Map<string, number>>();
+  function cost(h: string, from?: string) {
+    const key = version >= 7 && am && from ? from : '';
+    let route = fields.get(key);
     if (!route) {
       // Multi-source shortest-path field on the printed board. The actual
       // movement menu, not this relaxed model, decides which edges are legal.
@@ -111,17 +113,23 @@ export function chooseChallenger(
       const collect = version === 3 && held < 14 && turn < 6;
       route = new Map(
         q.map((g) => {
+          // Use only the active token's public cell. In phases without a
+          // moving token, do not infer a starting cell from menu order.
+          const overlap = key
+            ? Math.min(3, own.filter(x => x !== key && dist(x, g) < dist(key, g)).length)
+            : 0;
           const onward = collect
             ? Math.min(5, ...q.filter((h) => h !== g).map((h) => dist(g, h)))
             : 0;
           return [
             g,
-            version >= 5 && turn < 6
+            overlap + (version >= 5 && turn < 6
               ? other.filter((p) => dist(p, g) <= 3).length * 2
-              : 0.8 * onward,
+              : 0.8 * onward),
           ];
         }),
       );
+      fields.set(key, route);
       const stress = (context.amCvp ?? 0) >= 5 && turn < 6 ? 2.5 : 1.0;
       for (let i = 0; i < q.length; i++) {
         const cell = q[i]!;
@@ -203,7 +211,7 @@ export function chooseChallenger(
           const crowded = own.includes(to) ? 4 : 0;
           const goal = targets.includes(to) && !other.includes(to) ? 6 : 0;
           return (
-            4 * (cost(origin) - cost(to)) - reserve +
+            4 * (cost(origin, origin) - cost(to, origin)) - reserve +
             goal -
             crowded -
             (other.includes(to) ? 25 : 0) -
