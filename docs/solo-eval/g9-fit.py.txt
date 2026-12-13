@@ -1,0 +1,16 @@
+import numpy as np, gzip
+from pathlib import Path
+X=np.loadtxt(Path('g9-regression.csv.gz'),delimiter=',')
+group,y,x=X[:,0],X[:,1],X[:,2:]
+def sig(z):return 1/(1+np.exp(-np.clip(z,-35,35)))
+def fit(mask):
+ a,b=x[mask],y[mask]; w=np.zeros(a.shape[1]); penalty=np.eye(len(w))*48;penalty[0,0]=.01
+ for _ in range(15):
+  p=sig(a@w)
+  w+=np.linalg.solve((a.T*(p*(1-p)))@a + penalty,a.T@(b-p)-penalty@w)
+ return w
+pr=np.zeros(len(y));ref=pr.copy()
+for i in range(4):
+ m=group%4==i;pr[m]=sig(x[m]@fit(~m));ref[m]=y[~m].mean()
+w=fit(group>=0).round(7).tolist()
+print(w, np.mean((pr-y)**2), np.mean((ref-y)**2))

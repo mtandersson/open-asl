@@ -1,0 +1,36 @@
+import { seedRng, MIRROR } from '../packages/engine/src/index';
+import { controlState, achieved, casualtyVp } from '../packages/rules/src/sk1/scenario';
+import { SK_S7 } from '../packages/content/src/scenarios/skFree';
+import { hexesWhere } from '../packages/content/src/scenarios/areas';
+const route = new Set(hexesWhere('z',{rows:['H','GG'],terrain:'building-stone'}));
+const objectives = hexesWhere('z',{rows:['H','R'],terrain:'building-stone'});
+const coordinates = (h:string) => {const m=/^z([A-Z]+)(\d+)$/.exec(h)!; const x=(m[1].length-1)*26+m[1].charCodeAt(0)-65; return [x,Number(m[2])-Math.floor(x/2)]};
+function distance(h:string,g:string){const [x,y]=coordinates(h),[u,v]=coordinates(g);return Math.max(Math.abs(x-u),Math.abs(y-v),Math.abs(x+y-u-v));}
+export function features(engine,state,actor){
+  const sign=actor==='am'?1:-1;
+  const env=engine.env(state),cvp=casualtyVp(env,'am'),control=controlState(env).hexes;
+  const todo=objectives.filter(g=>control[g]!=='am'), held=objectives.length-todo.length;
+  const active={am:[],ge:[]};
+  let availability=0,remaining=0;
+  for(const p of Object.values(state.pieces)){
+    if(p.loc.kind!=='hex'||!['ge','am'].includes(p.side))continue;
+    const scorer=/[.][0-9]/.test(p.defId);
+    if(!scorer&&!/[.]L/.test(p.defId))continue;
+    const worth=(scorer?1:0.4)*(p.tags.broken?0.1:p.tags.pinned?0.55:1);
+    availability+=(p.side==='am'?1:-1)*worth;
+    if(!scorer||p.tags.broken)continue;
+    active[p.side].push(p.loc.hex);
+    if(p.side==='ge'&&route.has(p.loc.hex))remaining++;
+  }
+  let pressure=0;
+  for(const h of objectives){
+    const am=Math.min(10,...active.am.map(x=>distance(h,x)));
+    const ge=Math.min(10,...active.ge.map(x=>distance(h,x)));
+    pressure+=(control[h]==='am'?0.5:1)*(1/(1+am)-1/(1+ge));
+  }
+  const am=active.am,ge=active.ge;
+  const pressure2=todo.reduce((sum,h)=>sum+1/(1+Math.min(10,...am.map(x=>distance(h,x)))),0);
+  const distinct=new Set(am).size;
+  return [1,state.turn,held/3,remaining,cvp,availability,pressure/3,pressure2/3,am.length,ge.length,distinct,Math.max(0,5-cvp),Math.max(0,3-remaining),Math.max(0,held-9),Math.max(0,cvp-6)];
+}
+
