@@ -110,6 +110,8 @@ export function chooseChallenger(
       const q = targets.filter((g) => !other.includes(g));
       // Relax the remaining collection cost with a second unclaimed
       // square beyond the first. Once we only need one, ignore continuations.
+      // L9: nearby occupied cells signal potential scoring clusters.
+      // Only the initial cell values can be negative; edge costs stay positive.
       const collect = version === 3 && held < 14 && turn < 6;
       route = new Map(
         q.map((g) => {
@@ -123,8 +125,8 @@ export function chooseChallenger(
             : 0;
           return [
             g,
-            overlap + (version >= 5 && turn < 6
-              ? other.filter((p) => dist(p, g) <= 3).length * 2
+            (version >= 9 ? 0.25 : 1) * overlap + (version >= 5 && turn < 6
+              ? other.filter((p) => dist(p, g) <= 3).length * (version >= 9 ? -1 : 2)
               : 0.8 * onward),
           ];
         }),
@@ -137,7 +139,7 @@ export function chooseChallenger(
         const step =
           (kind === 'woods' || kind === 'building-stone' ? 1.8 : 1) +
           (other.includes(cell) ? 8 : 0) +
-          other.filter((p) => dist(p, cell) === 1).length * stress;
+          other.filter((p) => dist(p, cell) === 1).length * stress * (version >= 9 ? 0.5 : 1);
         const next = route.get(cell)! + step;
         let adj = neighbors.get(cell);
         if (!adj) {
@@ -209,7 +211,7 @@ export function chooseChallenger(
             && targets.includes(to) && own.some(h=>h!==origin && dist(h,to)===1)
             && targets.some(h=>dist(h,to)===1 && dist(h,origin)===1 && !other.includes(h)) ? 6 : 0;
           const crowded = own.includes(to) ? 4 : 0;
-          const goal = targets.includes(to) && !other.includes(to) ? 6 : 0;
+          const goal = targets.includes(to) && !other.includes(to) ? (version >= 9 ? 2 : 6) : 0;
           return (
             4 * (cost(origin, origin) - cost(to, origin)) - reserve +
             goal -
