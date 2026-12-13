@@ -42,6 +42,10 @@ type Result = {
   steps: number;
   winner?: string | null;
   amControl?: number;
+  objective?: {
+    am: {hs:number;smc:number}; ge: {hs:number;smc:number};
+    side:string; hsMargin:number; smcMargin:number;
+  };
   side?: string;
   detail?: string;
   hash?: string;
@@ -149,11 +153,24 @@ function play(job: Job, pick: Pick = chooseChallenger): Result {
       steps++;
     }
     const ctl = controlState(engine.env(state));
+    // Post-terminal telemetry only; never fed back into a decision or gate.
+    const exit = scenario.victory.find(vc => vc.kind === 'exitForce');
+    let objective: Result['objective'];
+    if (exit?.kind === 'exitForce') {
+      const env = engine.env(state);
+      const am = infantryCount(env, exitedPieces(env, 'am'));
+      const ge = infantryCount(env, exitedPieces(env, 'ge'));
+      const [mine, other] = exit.side === 'am' ? [am, ge] as const : [ge, am] as const;
+      objective = { am, ge, side: exit.side,
+        hsMargin: mine.hs - exit.hsEquivalents - (exit.perEnemyHsExit ?? 0) * other.hs,
+        smcMargin: mine.smc - exit.smc };
+    }
     return {
       status: 'finished', times, endToEnd,
       steps,
       winner: state.result.winner,
       amControl: goals.filter((h) => ctl.hexes[h] === 'am').length,
+      objective,
       hash: history.digest('hex'),
     };
   } catch (e) {
