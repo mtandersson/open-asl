@@ -1,3 +1,4 @@
+import { choosePhase2V14 } from '../apps/web/src/ai/phase2v14';
 import { choosePhase2V13 } from '../apps/web/src/ai/phase2v13';
 import { choosePhase2V12 } from '../apps/web/src/ai/phase2v12';
 import { withTempo } from '../apps/web/src/ai/tempo';
@@ -128,7 +129,7 @@ function play(job: Job, pick: Pick = chooseChallenger): Result {
           options.push(structuredClone(proposed));
         }
       }
-      const action = (job[actor] === 13 ? choosePhase2V13 : job[actor] === 12 ? choosePhase2V12 : job[actor] > 10 ? choosePhase2 : pick)(
+      const action = (job[actor] === 14 ? choosePhase2V14 : job[actor] === 13 ? choosePhase2V13 : job[actor] === 12 ? choosePhase2V12 : job[actor] > 10 ? choosePhase2 : pick)(
         job[actor],
         options,
         () => {
