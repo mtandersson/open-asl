@@ -1,15 +1,16 @@
 import { describe, expect, test } from 'vitest';
 import { newGame, SK_S7 } from '@asl/content';
 import { chooseLocal } from '../src/ai/s7';
-import { accepted, selected, policyName } from '../src/ai/ladder';
+import { balanced, accepted, selected, policyName } from '../src/ai/ladder';
 
 describe('local S7 ladder', () => {
-  test('default is the selected A4 proxy baseline and L9 is still available', () => {
+  test('default is the latest balanced player; A4 and L9 remain available', () => {
     expect(accepted[0]).toBe(1);
     expect(accepted.slice(-2)).toEqual([9, 10]);
     expect(new Set(accepted).size).toBe(accepted.length);
-    expect(selected).toBe(-accepted.length);
-    expect(policyName(selected)).toBe('S7 generation ' + accepted.length);
+    expect(selected).toBe(-balanced.at(-1)!);
+    expect(policyName(selected)).toBe('Balanced L' + -selected);
+    expect(policyName(-10)).toBe('S7 generation 10');
     expect(policyName(1)).toBe('Experiment 1');
     expect(policyName(0)).toBe('Random (0)');
   });

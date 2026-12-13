@@ -1,21 +1,31 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
-import { SK_S7 } from '@asl/content';
+import { SK_S7, SK_S8 } from '@asl/content';
 import { GameScreen } from '../GameScreen';
 import { useLocalGame, type Session } from '../game/session';
-import { accepted, selected, policyName } from './ladder';
+import { balanced, accepted, selected, policyName } from './ladder';
 import { chooseLocal } from './s7';
 import '../styles.css';
 
 // Local development harness only. No lobby, recorded matches, or online opponents.
-function Solo({ human, quit, version }: { human: string; quit: () => void; version: number }) {
+function Solo({
+  human,
+  quit,
+  version,
+  scenario,
+}: {
+  scenario: typeof SK_S7;
+  human: string;
+  quit: () => void;
+  version: number;
+}) {
   const [seed] = useState(() => crypto.randomUUID());
-  const { engine, state, act, actionCount, ...rest } = useLocalGame(SK_S7, seed);
+  const { engine, state, act, actionCount, ...rest } = useLocalGame(scenario, seed);
   const [busy, setBusy] = useState(false);
   const [paused, setPaused] = useState(false);
   const [error, setError] = useState('');
-  const bot = SK_S7.sides.find((s) => s.side !== human)!.side;
+  const bot = scenario.sides.find((s) => s.side !== human)!.side;
   const owner = engine.currentDecision(state)?.owner;
   const playing = !state.result && owner === bot;
   useEffect(() => {
@@ -44,9 +54,9 @@ function Solo({ human, quit, version }: { human: string; quit: () => void; versi
   return (
     <>
       <GameScreen
-        scenario={SK_S7}
+        scenario={scenario}
         session={session}
-        viewKey="solo.s7"
+        viewKey={'solo.' + scenario.id}
         players={{ [human]: 'You', [bot]: 'Local bot' }}
         onResolvingChange={setBusy}
         onQuit={quit}
@@ -99,34 +109,57 @@ function Solo({ human, quit, version }: { human: string; quit: () => void; versi
 }
 
 function Start() {
+  const [scenario, change] = useState(SK_S7);
   const [version, select] = useState(selected);
   const [human, play] = useState('');
-  if (human) return <Solo version={version} human={human} quit={() => play('')} />;
+  if (human)
+    return <Solo scenario={scenario} version={version} human={human} quit={() => play('')} />;
   return (
     <main style={{ maxWidth: 560, margin: '12vh auto', padding: 24 }}>
       <small>LOCAL SOLO TEST · STARTER KIT 1</small>
-      <h1>{SK_S7.title}</h1>
+      <h1>{scenario.title}</h1>
+      <label>
+        Scenario{' '}
+        <select
+          value={scenario.id}
+          onChange={(e) => {
+            change(e.target.value === SK_S8.id ? SK_S8 : SK_S7);
+            if (version >= -10) select(selected);
+          }}
+        >
+          <option value={SK_S7.id}>S7 · {SK_S7.title}</option>
+          <option value={SK_S8.id}>S8 · {SK_S8.title}</option>
+        </select>
+      </label>
       <p>
-        Choose your side. Generation 10 is the selected A4 baseline, not a proven upgrade. Generation 9 is the last qualified bot. The separate experiments are not difficulty
-        levels. No account needed. Closing or reloading ends the game.
+        Choose your side. Balanced bots play both scenarios. Older policies are available on S7
+        only; L10 is the selected A4 baseline, not a proven upgrade. Closing or reloading ends the
+        game.
       </p>
       <label>
         Local opponent{' '}
         <select value={version} onChange={(e) => select(Number(e.target.value))}>
-          {accepted.map((candidate, i) => (
-            <option key={-i - 1} value={-i - 1}>
-              {policyName(-i - 1)} (policy {candidate})
+          {balanced.map((id) => (
+            <option key={-id} value={-id}>
+              {policyName(-id)}
             </option>
           ))}
-          {Array.from({ length: 11 }, (_, i) => (
-            <option key={i} value={i}>
-              {policyName(i)}
-            </option>
-          ))}
+          {scenario === SK_S7 &&
+            accepted.map((candidate, i) => (
+              <option key={-i - 1} value={-i - 1}>
+                {policyName(-i - 1)} (policy {candidate})
+              </option>
+            ))}
+          {scenario === SK_S7 &&
+            Array.from({ length: 11 }, (_, i) => (
+              <option key={i} value={i}>
+                {policyName(i)}
+              </option>
+            ))}
         </select>
       </label>
       <div style={{ display: 'flex', gap: 12 }}>
-        {SK_S7.sides.map((s) => (
+        {scenario.sides.map((s) => (
           <button key={s.side} onClick={() => play(s.side)}>
             Play {s.name}
           </button>

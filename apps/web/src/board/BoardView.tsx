@@ -2163,6 +2163,7 @@ export function BoardView({
       floatingControlTip.current?.remove();
       floatingControlTip.current = null;
       ready.current = false;
+      layers.current = null; // Ignore texture callbacks queued before teardown.
       // A redraw still waiting on textures must not draw on the destroyed layers.
       redrawToken.current++;
       if (appRef.current) {
