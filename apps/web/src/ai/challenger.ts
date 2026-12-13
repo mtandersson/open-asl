@@ -265,6 +265,21 @@ export function propose(base: Action, actor: string, goals: readonly string[], v
   const cells = group.setup.hexes.slice();
   if (version >= 7 && actor === "am") cells.push(...group.setup.hexes);
   const ids = Object.keys(base.placements as object);
+  // S7 L9 trial 2: allocate paired slots alternating from the two ends
+  // of the public starting column. Rotate the resulting lane order by one.
+  if (version >= 9 && actor === 'am') {
+    const lanes = [...new Set(cells.filter(h => h.startsWith('zZ')))]
+      .sort((a, b) => Number(a.slice(2)) - Number(b.slice(2)));
+    if (lanes.length >= Math.ceil(ids.length / 2)) {
+      const placements: Record<string, string> = {};
+      ids.forEach((id, index) => {
+        const i = Math.floor(index / 2);
+        const edge = i % 2 === 0 ? i / 2 : lanes.length - 1 - Math.floor(i / 2);
+        placements[id] = lanes[(edge + 1) % lanes.length]!;
+      });
+      return { ...base, placements };
+    }
+  }
   // S7 only. Bound the facility-location approximation by four exchange sweeps.
   // The area and scoring cells are public. No other player's setup is needed.
   if (version >= 8 && actor === 'ge' && ids.length >= 4) {

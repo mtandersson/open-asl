@@ -27,3 +27,23 @@ test('S7 G8 layout is deterministic, legal in the player view and accepted on su
   const am = engine.legalActions(redactState(engine, next, 'am'), 'am')[0]!;
   expect(propose(am, 'am', goals, 8)).toEqual(propose(am, 'am', goals, 7));
 });
+
+test('S7 L9 spacing is a valid AM arrangement, with unchanged GE and past layouts', () => {
+  const goals = SK_S7.victory.flatMap(scores);
+  const { engine, state } = newGame(SK_S7, 'spacing');
+  const view = redactState(engine, state, 'ge');
+  const base = engine.legalActions(view, 'ge')[0]!;
+  const ge = propose(base, 'ge', goals, 9)!;
+  expect(ge).toEqual(propose(base, 'ge', goals, 8));
+  const next = engine.submit(state, ge).state;
+  const amView = redactState(engine, next, 'am');
+  const option = engine.legalActions(amView, 'am')[0]!;
+  const old = propose(option, 'am', goals, 8)!;
+  const arranged = propose(option, 'am', goals, 9)!;
+  expect(old).toEqual(propose(option, 'am', goals, 7));
+  expect(arranged).not.toEqual(old);
+  expect(arranged).toEqual(propose(option, 'am', goals, 9));
+  expect(engine.validate(amView, arranged)).toBeNull();
+  expect(engine.submit(next, arranged).state).toBeDefined();
+});
+
