@@ -107,7 +107,7 @@ function Start() {
       <small>LOCAL SOLO TEST · STARTER KIT 1</small>
       <h1>{SK_S7.title}</h1>
       <p>
-        Choose your side. Version 0 plays randomly. Versions 1–10 are experiments, not difficulty
+        Choose your side. Generation 10 is the selected A4 baseline, not a proven upgrade. Generation 9 is the last qualified bot. The separate experiments are not difficulty
         levels. No account needed. Closing or reloading ends the game.
       </p>
       <label>
