@@ -1,0 +1,56 @@
+import { seedRng, MIRROR } from '../packages/engine/src/index';
+import { controlState, achieved, casualtyVp } from '../packages/rules/src/sk1/scenario';
+import { SK_S7 } from '../packages/content/src/scenarios/skFree';
+import { hexesWhere } from '../packages/content/src/scenarios/areas';
+const route = new Set(hexesWhere('z',{rows:['H','GG'],terrain:'building-stone'}));
+const objectives = hexesWhere('z',{rows:['H','R'],terrain:'building-stone'});
+const coordinates = (h:string) => {const m=/^z([A-Z]+)(\d+)$/.exec(h)!; const x=(m[1].length-1)*26+m[1].charCodeAt(0)-65; return [x,Number(m[2])-Math.floor(x/2)]};
+function distance(h:string,g:string){const [x,y]=coordinates(h),[u,v]=coordinates(g);return Math.max(Math.abs(x-u),Math.abs(y-v),Math.abs(x+y-u-v));}
+export function score(engine,state,actor){
+  const sign=actor==='am'?1:-1;
+  if(state.result) return state.result.winner ? (state.result.winner===actor?10000:-10000):0;
+  const env=engine.env(state),cvp=casualtyVp(env,'am'),control=controlState(env).hexes;
+  const todo=objectives.filter(g=>control[g]!=='am'), held=objectives.length-todo.length;
+  const active={am:[],ge:[]};
+  let availability=0,remaining=0;
+  for(const p of Object.values(state.pieces)){
+    if(p.loc.kind!=='hex'||!['ge','am'].includes(p.side))continue;
+    const scorer=/[.][0-9]/.test(p.defId);
+    if(!scorer&&!/[.]L/.test(p.defId))continue;
+    const worth=(scorer?1:0.4)*(p.tags.broken?0.1:p.tags.pinned?0.55:1);
+    availability+=(p.side==='am'?1:-1)*worth;
+    if(!scorer||p.tags.broken)continue;
+    active[p.side].push(p.loc.hex);
+    if(p.side==='ge'&&route.has(p.loc.hex))remaining++;
+  }
+  let pressure=0;
+  for(const h of objectives){
+    const am=Math.min(10,...active.am.map(x=>distance(h,x)));
+    const ge=Math.min(10,...active.ge.map(x=>distance(h,x)));
+    pressure+=(control[h]==='am'?0.5:1)*(1/(1+am)-1/(1+ge));
+  }
+  const primary=Math.min(1,held/15),secondary=1-Math.min(1,remaining/6);
+  const progress=Math.max(primary,secondary)+0.25*Math.min(primary,secondary);
+  const met=achieved(env,SK_S7.victory[0]);
+  return sign*(100*progress + (met?60:0) - cvp*cvp*1.25 + 8*availability + 5*pressure);
+}
+export function refine(engine,view,actor,options,selected) {
+  if(view.turn<3 || !['am'].includes(actor) || !['advance'].includes(selected.type)) return selected;
+  const rest=options.filter(a=>a!==selected&&a.type===selected.type);
+  if(!rest.length)return selected;
+  const menu=[selected,...Array.from({length:Math.min(5,rest.length)},(_,i)=>rest[Math.floor(i*rest.length/Math.min(5,rest.length))])];
+  const value=a=>{
+    let sum=0;
+    for(const suffix of ['',MIRROR]){
+      const rng=seedRng('score9/'+view.turn+'/'+view.phase+suffix);
+      const next=engine.submit({...view,rng},a).state;
+      const v=score(engine,next,actor);
+      if(!suffix && JSON.stringify(next.rng)===JSON.stringify(rng))return v;
+      sum+=v;
+    }
+    return sum/2;
+  };
+  let best=selected,top=value(selected)+1;
+  for(const a of menu.slice(1)){const v=value(a);if(v>top){best=a;top=v}}
+  return best;
+}
