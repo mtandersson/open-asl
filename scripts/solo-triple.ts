@@ -16,7 +16,7 @@ import { makeExpectation } from '../apps/web/src/ai/expectation';
 
 import { Engine } from '../packages/engine/src/index';
 import { readFileSync } from 'node:fs';
-import { comparePhase3V20 } from '../apps/web/src/ai/phase3v20';
+import { comparePhase3V20B, publicReserve, type ReserveRecord } from '../apps/web/src/ai/phase3v20b';
 import { reactionTargets, tripleTempo } from '../apps/web/src/ai/phase3View';
 import { adaptBuildingObjective, buildingObjective } from '../apps/web/src/ai/buildingAdapter';
 import { checkParity, checkRow, digest, fixtures } from './solo-triple-parity';
@@ -55,6 +55,9 @@ type Result = {
   winner?: string | null;
   amControl?: number;
   changes?: ReturnType<typeof counter>;
+  reserve?: (ReserveRecord & { step: number; turn: number; side: string; phase: string;
+    priorIndex: number; selectedIndex: number })[];
+  reserveTimes?: { step: number; ms: number }[];
   buildings?: { held: number; quota: number; exitedMmc: number; margin: number };
   objective?: {
     am: {hs:number;smc:number}; ge: {hs:number;smc:number};
@@ -66,6 +69,8 @@ type Result = {
 };
 function play(job: Job): Result {
   const changes = counter();
+  const reserve: NonNullable<Result['reserve']> = [];
+  const reserveTimes: NonNullable<Result['reserveTimes']> = [];
   const endToEnd: Times = { am: [], ge: [] };
   const times: Times = { am: [], ge: [] };
   let steps = 0,
@@ -145,8 +150,9 @@ function play(job: Job): Result {
       };
       const version = job[actor];
       const trial = version === candidate
-        ? comparePhase3V20(version, adapted.options, draw,
-            { ...adapted.context, reactionTargets: reactionTargets(env) })
+        ? comparePhase3V20B(version, adapted.options, draw,
+            { ...adapted.context, reactionTargets: reactionTargets(env) },
+            publicReserve(env, adapted.context, adapted.options))
         : undefined;
       const action = trial ? trial.action :
         reference(version)(version, adapted.options, draw, adapted.context);
@@ -154,7 +160,7 @@ function play(job: Job): Result {
       if (trial) {
         changes.decisions++;
         if (trial.priced) changes.priced++;
-        // Only the chosen public bid may differ. No second choice, RNG or simulation.
+        // Relative to L16; the B-only breakdown below is relative to A1.
         if (isDeepStrictEqual(action, trial.incumbent)) changes.unchanged++;
         else changes.changed++;
       }
@@ -169,6 +175,16 @@ function play(job: Job): Result {
       endToEnd[actor].push(total);
       if (total > budget.msPerPick || calls > budget.rngPerPick)
         return { status: 'timeout', steps, side, times, endToEnd };
+      if (trial?.reserve) {
+        // This overlay only prices own movement. A1 and L16 coincide on
+        // these menus, and the building lens disables the tempo checkbox.
+        if (trial.reserve.changed !== !isDeepStrictEqual(action, trial.incumbent) ||
+            chosen !== action || !adapted.context.buildings)
+          throw Error('Inconsistent reserve comparison');
+        reserve.push({ ...trial.reserve, step: steps + 1, turn: view.turn, phase: view.phase,
+          side: actor, priorIndex: options.indexOf(trial.incumbent), selectedIndex: index });
+        reserveTimes.push({ step: steps + 1, ms: total });
+      }
       history.update(JSON.stringify(chosen) + '\n');
       state = engine.submit(state, chosen === action ? legal[index]! : chosen).state;
       steps++;
@@ -191,6 +207,7 @@ function play(job: Job): Result {
     return {
       status: 'finished', times, endToEnd,
       changes: changes.decisions ? changes : undefined,
+      ...(reserve.length ? { reserve, reserveTimes } : {}),
       buildings: sites ? { held, quota: sites.quota, exitedMmc: sites.exitedMmc,
         margin: held - sites.quota } : undefined,
       steps,
@@ -241,11 +258,11 @@ function cell() {
 function seats() { return { am: cell(), ge: cell() }; }
 
 async function run(job: Job, as: Seat, sample: 'trial' | 'control' | 'replay') {
-  const { times, endToEnd, ...game } = await match(job);
+  const { times, endToEnd, reserveTimes, ...game } = await match(job);
   const row = { job, as, sample, ...game };
   console.log(JSON.stringify(row));
   if (times && endToEnd) console.error(JSON.stringify({
-    telemetry: { job, as, sample, unit: 'ms', am: stats(times.am), ge: stats(times.ge),
+    telemetry: { job, as, sample, unit: 'ms', reserveTimes, am: stats(times.am), ge: stats(times.ge),
       endToEnd: { am: stats(endToEnd.am), ge: stats(endToEnd.ge) } },
   }));
   if (row.status !== 'finished' || !row.hash || !['am', 'ge', null].includes(row.winner!) ||
@@ -283,7 +300,7 @@ async function main() {
   const salt = args.salt ?? randomBytes(16).toString('hex');
   const label = prefix(mode, incumbent, attempt, salt);
   const alpha = attempt ? 0.005 / (attempt * (attempt + 1)) : 0;
-  const comparison = { version: candidate, incumbent, attempt, alpha, replayOnly, parity, label };
+  const comparison = { version: candidate, arm: 'L20B', incumbent, attempt, alpha, replayOnly, parity, label };
   console.log(JSON.stringify({ ...header, ...comparison, limit }));
   const scores = { s7: seats(), s8: seats(), s19: seats() };
   const wins = { am: 0, ge: 0 }, losses = { am: 0, ge: 0 };

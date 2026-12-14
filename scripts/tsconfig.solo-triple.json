@@ -14,6 +14,7 @@
     "solo-triple.ts",
     "../apps/web/test/soloBuildingAdapter.test.ts",
     "../apps/web/test/soloPhase3v20.test.ts",
+    "../apps/web/test/soloPhase3v20b.test.ts",
     "../apps/web/test/soloTriple.test.ts"
   ]
 }
