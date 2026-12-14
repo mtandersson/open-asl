@@ -1,3 +1,4 @@
+import { choosePhase2V15 } from './phase2v15';
 import { choosePhase2V14B } from './phase2v14b';
 import { choosePhase2V13 } from './phase2v13';
 import { choosePhase2V12 } from './phase2v12';
@@ -23,7 +24,7 @@ const goals = SK_S7.victory.flatMap(controlGoals);
 
 /** S7 is an open-information test scenario. Never pass the game seed or random stream to a policy. */
 export function chooseLocal(engine: Engine, state: GameState, side: string, version = 0) {
-  if (version === -11 || version === -12 || version === -13 || version === -14) {
+  if (version === -11 || version === -12 || version === -13 || version === -14 || version === -15) {
     const scenario = state.scenarioId === SK_S8.id ? SK_S8 : SK_S7;
     if (
       state.scenarioId !== scenario.id ||
@@ -78,7 +79,7 @@ export function chooseLocal(engine: Engine, state: GameState, side: string, vers
         options.push(structuredClone(proposal));
       }
     }
-    const action = (versionId === 14 ? choosePhase2V14B : versionId === 13 ? choosePhase2V13 : versionId === 12 ? choosePhase2V12 : choosePhase2)(
+    const action = (versionId === 15 ? choosePhase2V15 : versionId === 14 ? choosePhase2V14B : versionId === 13 ? choosePhase2V13 : versionId === 12 ? choosePhase2V12 : choosePhase2)(
       versionId,
       options,
       () => {
