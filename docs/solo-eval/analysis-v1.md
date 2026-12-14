@@ -30,7 +30,10 @@ Use `triple` instead of `balanced` only with a matching solo-triple.ts
 checkout for S7/S8/S19. Input is ordinary **finished game rows only** with
 job, seed, seat versions, action hash, winner and steps. Exclude headers,
 summaries, experimental route overlays and same-version controls. The
-number given to the reader selects the focal version, not a seat. If any
+reader requires one identical nonempty replay source (runner file SHA and
+diagnostic bundle SHA) across all games, including switched seats. This is
+replay provenance, not proof of the original archive revision: keep separate
+series separate even if replayed by the same binary. The number given to the reader selects the focal version, not a seat. If any
 command fails, discard its output; do not combine partial streams or
 retry a different label as replacement. Large archives: select a few
 representative matched pairs before replaying. No new seed is drawn.
@@ -50,7 +53,9 @@ map, seat versions, ruleset, LOS, runner source and diagnostic bundle hashes.
 Phase records identify the **source** turn, attacking side, phase, inclusive
 one-based action interval and counts by acting seat and menu family; the
 objective snapshot is at the interval's **end**. Phases without choices
-may be skipped by the engine. Broken/recovered means a tag transition
+may be skipped by the engine. These interval boundaries are not a complete
+engine event trace. Failed replays raise errors rather than emitting
+partial phase records for that game. Broken/recovered means a tag transition
 between submitted actions for the same surviving on-board counter; it
 does not count disappearance, replacement or transient internal events.
 End records include the real winner and reason, action hash, and engine

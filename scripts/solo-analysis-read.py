@@ -7,10 +7,16 @@ def summarize(rows,version):
     pairs = defaultdict(dict)
     clues, seen = [], set()
     game = None
+    source = None
     for r in rows:
         if r['v']!=1: raise ValueError('unsupported schema')
         if r['kind']=='start':
             if game or r['id'] in seen: raise ValueError('interleaved or duplicate replay')
+            if not isinstance(r.get('source'),str) or not r['source'].strip():
+                raise ValueError('missing replay source')
+            if source is not None and r['source']!=source:
+                raise ValueError('mixed runner or diagnostic bundle revisions')
+            source=r['source']
             seen.add(r['id'])
             game,job,old,last = r,r['job'],r['objective'],0
             seats=[s for s in ('am','ge') if job[s]==version]
@@ -55,7 +61,7 @@ def summarize(rows,version):
         result='unpaired' if len(seats)!=2 else seats['am']['outcome']+'/'+seats['ge']['outcome']
         paired[(m,ref)][result]+=1
         comparisons.append(dict(map=m,vs=ref,seed=seed,amThenGe=result,seats=seats))
-    return dict(v=1,version=version,games=len(seen),note='Descriptive clues only; not causal or promotion evidence.',
+    return dict(v=1,source=source,version=version,games=len(seen),note='Descriptive clues only; not causal or promotion evidence.',
         bySeat=[dict(map=m,vs=ref,seat=s,counts=dict(t)) for (m,ref,s),t in sorted(tally.items())],
         pairs=[dict(map=m,vs=ref,amThenGe=dict(t)) for (m,ref),t in sorted(paired.items())],
         comparisons=comparisons,clues=clues)
@@ -69,6 +75,7 @@ if __name__=='__main__':
     if not args.text: print(json.dumps(out,separators=(',',':')))
     else:
         print(out['note'])
+        print('Source:',out['source'])
         for r in out['bySeat']:
             c=r['counts']
             print(r['map'],'vs',r['vs'],r['seat'],*[c.get(k,0) for k in ('win','loss','draw')],'W/L/D')
