@@ -16,13 +16,16 @@ import { makeExpectation } from '../apps/web/src/ai/expectation';
 
 import { Engine } from '../packages/engine/src/index';
 import { readFileSync } from 'node:fs';
-import { comparePhase3V20B, publicReserve, type ReserveRecord } from '../apps/web/src/ai/phase3v20b';
+import { chooseArm, parseArm } from './solo-triple-arm';
+import type { RendezvousRecord } from '../apps/web/src/ai/phase3v20c';
+import type { ReserveRecord } from '../apps/web/src/ai/phase3v20b';
 import { reactionTargets, tripleTempo } from '../apps/web/src/ai/phase3View';
 import { adaptBuildingObjective, buildingObjective } from '../apps/web/src/ai/buildingAdapter';
 import { checkParity, checkRow, digest, fixtures } from './solo-triple-parity';
 import { baseline, budget, candidate, contrast, maps, parse, prefix, protocol, references,
   schedule, type Job, type MapKey, type Seat } from './solo-triple-plan';
 
+const arm = parseArm(process.env.TRIPLE_ARM);
 const scenarios = { s7: SK_S7, s8: SK_S8, s19: SK_S19 };
 function reference(version: number) {
   switch (version) {
@@ -55,6 +58,10 @@ type Result = {
   winner?: string | null;
   amControl?: number;
   changes?: ReturnType<typeof counter>;
+  rendezvous?: (RendezvousRecord & { step: number; turn: number; side: string; phase: string;
+    priorIndex: number; selectedIndex: number; prefix: string })[];
+  rendezvousTimes?: { step: number; ms: number }[];
+  prefixChecks?: { step: number; prefix: string; selectedIndex: number }[];
   reserve?: (ReserveRecord & { step: number; turn: number; side: string; phase: string;
     priorIndex: number; selectedIndex: number })[];
   reserveTimes?: { step: number; ms: number }[];
@@ -69,6 +76,9 @@ type Result = {
 };
 function play(job: Job): Result {
   const changes = counter();
+  const rendezvous: NonNullable<Result['rendezvous']> = [];
+  const rendezvousTimes: NonNullable<Result['rendezvousTimes']> = [];
+  const prefixChecks: NonNullable<Result['prefixChecks']> = [];
   const reserve: NonNullable<Result['reserve']> = [];
   const reserveTimes: NonNullable<Result['reserveTimes']> = [];
   const endToEnd: Times = { am: [], ge: [] };
@@ -150,9 +160,8 @@ function play(job: Job): Result {
       };
       const version = job[actor];
       const trial = version === candidate
-        ? comparePhase3V20B(version, adapted.options, draw,
-            { ...adapted.context, reactionTargets: reactionTargets(env) },
-            publicReserve(env, adapted.context, adapted.options))
+        ? chooseArm(arm, version, adapted.options, draw,
+            { ...adapted.context, reactionTargets: reactionTargets(env) }, engine, env)
         : undefined;
       const action = trial ? trial.action :
         reference(version)(version, adapted.options, draw, adapted.context);
@@ -160,7 +169,7 @@ function play(job: Job): Result {
       if (trial) {
         changes.decisions++;
         if (trial.priced) changes.priced++;
-        // Relative to L16; the B-only breakdown below is relative to A1.
+        // Relative to L16; the B/C breakdown below is relative to A1.
         if (isDeepStrictEqual(action, trial.incumbent)) changes.unchanged++;
         else changes.changed++;
       }
@@ -175,6 +184,21 @@ function play(job: Job): Result {
       endToEnd[actor].push(total);
       if (total > budget.msPerPick || calls > budget.rngPerPick)
         return { status: 'timeout', steps, side, times, endToEnd };
+      // Only public previously chosen actions, never raw dice or private state.
+      // Compare a C divergence against an A1 run on the identical job, not
+      // against a baseline control or against a later, already divergent state.
+      if (trial && arm === 'L20A1' && context.moving.length === 1 &&
+          (action.type === 'move.end' || action.type === 'move.step'))
+        prefixChecks.push({ step: steps + 1, prefix: history.copy().digest('hex'), selectedIndex: index });
+      if (trial?.rendezvous) {
+        const priorIndex = options.indexOf(trial.incumbent);
+        if (arm !== 'L20C' || priorIndex < 0 || chosen !== action ||
+            trial.rendezvous.changed !== !isDeepStrictEqual(action, trial.incumbent))
+          throw Error('Inconsistent rendezvous comparison');
+        rendezvous.push({ ...trial.rendezvous, step: steps + 1, turn: view.turn, phase: view.phase,
+          side: actor, priorIndex, selectedIndex: index, prefix: history.copy().digest('hex') });
+        rendezvousTimes.push({ step: steps + 1, ms: total });
+      }
       if (trial?.reserve) {
         // This overlay only prices own movement. A1 and L16 coincide on
         // these menus, and the building lens disables the tempo checkbox.
@@ -207,6 +231,8 @@ function play(job: Job): Result {
     return {
       status: 'finished', times, endToEnd,
       changes: changes.decisions ? changes : undefined,
+      ...(prefixChecks.length ? { prefixChecks } : {}),
+      ...(rendezvous.length ? { rendezvous, rendezvousTimes } : {}),
       ...(reserve.length ? { reserve, reserveTimes } : {}),
       buildings: sites ? { held, quota: sites.quota, exitedMmc: sites.exitedMmc,
         margin: held - sites.quota } : undefined,
@@ -229,7 +255,7 @@ function play(job: Job): Result {
 // A wall-clock watchdog runs outside the policy process so a synchronous loop cannot block it.
 let single: ChildProcess | undefined;
 function match(job: Job): Promise<Result> {
-  const worker = (single ??= fork(fileURLToPath(import.meta.url), ['worker']));
+  const worker = (single ??= fork(fileURLToPath(import.meta.url), ['worker', arm]));
   return new Promise((resolve) => {
     const finish = (result: Result) => {
       clearTimeout(timer);
@@ -258,11 +284,11 @@ function cell() {
 function seats() { return { am: cell(), ge: cell() }; }
 
 async function run(job: Job, as: Seat, sample: 'trial' | 'control' | 'replay') {
-  const { times, endToEnd, reserveTimes, ...game } = await match(job);
+  const { times, endToEnd, reserveTimes, rendezvousTimes, ...game } = await match(job);
   const row = { job, as, sample, ...game };
   console.log(JSON.stringify(row));
   if (times && endToEnd) console.error(JSON.stringify({
-    telemetry: { job, as, sample, unit: 'ms', reserveTimes, am: stats(times.am), ge: stats(times.ge),
+    telemetry: { job, as, sample, unit: 'ms', reserveTimes, rendezvousTimes, am: stats(times.am), ge: stats(times.ge),
       endToEnd: { am: stats(endToEnd.am), ge: stats(endToEnd.ge) } },
   }));
   if (row.status !== 'finished' || !row.hash || !['am', 'ge', null].includes(row.winner!) ||
@@ -283,7 +309,8 @@ async function main() {
   if (!path.endsWith('.mjs')) throw Error('Use a frozen, self-contained ESM bundle');
   const bundle = digest(readFileSync(path, 'utf8'));
   const { mode } = args;
-  const header = { mode, protocol, bundle, los, budget, maps, references, baseline,
+  if (mode === 'gate') throw Error('Diagnostic arms only; formal qualification suspended');
+  const header = { mode, arm, protocol, bundle, los, budget, maps, references, baseline,
     adaptedReferences: { s19: 'common building adapter for all seats' } };
   if (mode === 'parity') {
     const archived = fixtures();
@@ -296,11 +323,13 @@ async function main() {
   const { incumbent, attempt, limit, replayOnly } = args;
   const parityFile = process.env.TRIPLE_PARITY_FILE;
   if (!parityFile) throw Error('Set TRIPLE_PARITY_FILE to verified output of this bundle in parity mode');
-  const parity = checkParity(readFileSync(parityFile, 'utf8'), bundle, fixtures());
+  const text = readFileSync(parityFile, 'utf8');
+  const parity = checkParity(text, bundle, fixtures());
+  if (JSON.parse(text.split('\n')[0]!).arm !== arm) throw Error('Parity arm mismatch');
   const salt = args.salt ?? randomBytes(16).toString('hex');
   const label = prefix(mode, incumbent, attempt, salt);
   const alpha = attempt ? 0.005 / (attempt * (attempt + 1)) : 0;
-  const comparison = { version: candidate, arm: 'L20B', incumbent, attempt, alpha, replayOnly, parity, label };
+  const comparison = { version: candidate, arm, incumbent, attempt, alpha, replayOnly, parity, label };
   console.log(JSON.stringify({ ...header, ...comparison, limit }));
   const scores = { s7: seats(), s8: seats(), s19: seats() };
   const wins = { am: 0, ge: 0 }, losses = { am: 0, ge: 0 };
@@ -341,5 +370,7 @@ async function main() {
     if (block % 16 === 0) console.error(JSON.stringify(summary));
   }
 }
-if (process.argv[2] === 'worker') process.on('message', (job: Job) => process.send!(play(job)));
-else main().finally(() => single?.kill());
+if (process.argv[2] === 'worker') {
+  if (process.argv[3] !== arm) throw Error('Worker arm mismatch');
+  process.on('message', (job: Job) => process.send!(play(job)));
+} else main().finally(() => single?.kill());
