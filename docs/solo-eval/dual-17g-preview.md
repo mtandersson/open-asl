@@ -1,4 +1,4 @@
-# L17 F pilot and freeze
+# L17G pilot and freeze
 
 Training only p2-seventh17-{16,15,14}, three blocks each, 6–6, 7–5, 7–5.
 L16 vs L15 pilot byte-identical. Web and runner typechecked, 81 tests passed.
