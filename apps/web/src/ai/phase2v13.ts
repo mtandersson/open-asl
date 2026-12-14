@@ -28,7 +28,7 @@ function recoveryMenu(actions: Menu, v: View): Menu {
     if (def.kind === 'leader') leaders.set(a, h);
     if (!isMmcDef(def) || def.selfRally) continue;
     occupied.add(h);
-    const cover = SK1_TERRAIN[terrain[h]?.terrain ?? '']?.rallyCover;
+    const cover = SK1_TERRAIN[v.boardRules?.terrain[h] ?? terrain[h]?.terrain ?? '']?.rallyCover;
     const threshold = def.brokenMorale - 1 + (cover ? 1 : 0) - (p.tags.dm ? 4 : 0);
     // The denominator (36) is common; a natural twelve never succeeds.
     let ways = 0;

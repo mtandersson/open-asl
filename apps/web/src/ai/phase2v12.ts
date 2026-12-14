@@ -78,7 +78,7 @@ function territoryMenu(actions: Menu, view: View, goal: Goal<'controlHexes'>,
   const immediate = choices.filter(a => {
     if (a.type !== 'advance' && a.type !== 'move.step') return false;
     const to = String(a.to);
-    if (!goal.hexes.includes(to) || blocked.has(to)) return false;
+    if (!goal.hexes.includes(to) || blocked.has(to) || view.boardRules?.blocked.has(to)) return false;
     if (owner ? view.control[to] === goal.side : view.control[to] !== goal.side) return false;
     return units(a, view).some(id => hs(view, id) && !view.pieces?.[id]?.tags.broken);
   });

@@ -1,0 +1,19 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"],
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "paths": {
+      "@asl/content": ["../packages/content/src/index.ts"],
+      "@asl/rules": ["../packages/rules/src/index.ts"],
+      "@asl/engine": ["../packages/engine/src/index.ts"]
+    }
+  },
+  "include": [
+    "solo-triple.ts",
+    "../apps/web/test/soloBuildingAdapter.test.ts",
+    "../apps/web/test/soloPhase3v20.test.ts",
+    "../apps/web/test/soloTriple.test.ts"
+  ]
+}

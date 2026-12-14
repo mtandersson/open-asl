@@ -38,6 +38,7 @@ function constrained(actions: Menu, v: View, goal: Goal<'controlHexes'>): Menu {
   if (v.met || v.side !== goal.side) return actions;
   const open = new Set(goal.hexes.filter(h => v.control[h] !== goal.side));
   if (goal.hexes.length - open.size >= goal.atLeast) return actions;
+  v.boardRules?.blocked.forEach(h => open.delete(h));
   for (const p of Object.values(v.pieces ?? {})) {
     if (p.side !== v.side && p.loc.kind === 'hex' &&
         (mass(v, p.id) || COUNTERS[p.defId]?.kind === 'leader')) open.delete(p.loc.hex);

@@ -7,6 +7,8 @@ import type { chooseChallenger } from './challenger';
 type View = Parameters<typeof chooseChallenger>[3] & {
   scenarioId: string; // For the caller's logs only; never used in decision-making.
   board: string;
+  // Optional public rule projection. Absent for the original two boards.
+  boardRules?: { terrain: Readonly<Record<string,string>>; impassable: ReadonlySet<string>; blocked: ReadonlySet<string>; pressure: boolean };
   allHexes: readonly string[];
   turns: number;
   victory: readonly VictoryCondition[];
@@ -33,7 +35,8 @@ function coord(h: string): Cube {
   return offsetToCube({ col: columnIndex(p.col), row: p.row }, 'odd-q');
 }
 
-function geometry(board: string, cells: readonly string[]) {
+function geometry(board: string, cells: readonly string[], rules?: View['boardRules']) {
+  if (rules) cells = cells.filter(h => !rules.impassable.has(h));
   const printed = boardHexes(board);
   const codes = new Map(cells.map(h => [h, coord(h)]));
   const key = (c: Cube) => c.q + ',' + c.r;
@@ -42,7 +45,7 @@ function geometry(board: string, cells: readonly string[]) {
   const costs = new Map<string, number>();
   for (const [h, c] of codes) {
     adjacent.set(h, cubeNeighbors(c).flatMap(n => byCube.get(key(n)) ?? []));
-    const type = printed[h]?.terrain;
+    const type = rules?.terrain[h] ?? printed[h]?.terrain;
     costs.set(h, type === 'woods' || type === 'building-stone' ? 1.8 : 1);
   }
   const distance = (a: string, b: string) => {
@@ -55,6 +58,9 @@ function geometry(board: string, cells: readonly string[]) {
 // Cache a single immutable board shape. No position or RNG survives a choice.
 let cache: { key: string; graph: ReturnType<typeof geometry> } | undefined;
 function graphFor(view: View) {
+  // Keep the original cache key untouched; overlay geometry must not
+  // reuse (or pollute) the graph for the same printed board.
+  if (view.boardRules) return geometry(view.board,view.allHexes,view.boardRules);
   const key = view.board + ':' + view.allHexes.join(',');
   if (cache?.key !== key) cache = { key, graph: geometry(view.board, view.allHexes) };
   return cache.graph;
@@ -182,11 +188,11 @@ export function choosePhase2(version: number, actions: readonly Action[], random
   const rivalHs = Object.entries(view.exits).reduce((sum, [s, n]) => s === target.side ? sum : sum + n.hs, 0);
   const needed = (exit?.hsEquivalents ?? 0) + rivalHs * surcharge - completed.hs;
   const needsLeader = completed.smc < (exit?.smc ?? 0);
-  const collect = exit ? (owner || surcharge > 0) : owner && owned < quota;
+  const collect = exit ? (owner || surcharge > 0) : owner && (owned < quota || (!!view.boardRules?.pressure && owned < sites.length));
   const contest = !exit && !owner;
   const active = collect || (contest && owned >= 2 * quota / 3);
   // An exit threshold can rise again if the other side scores afterwards.
-  if (!exit && owner && turn === turns && view.met) {
+  if (!exit && owner && turn === turns && view.met && !view.boardRules?.pressure) {
     const stop = actions.find(a => a.type === 'endPhase' || a.type === 'move.end');
     if (stop) return stop;
   }
@@ -198,7 +204,7 @@ export function choosePhase2(version: number, actions: readonly Action[], random
     (p.side === side ? own : other).push(p.loc.hex);
   }
   const targets = sites.filter(h => exit || control[h] !== side);
-  const available = new Set(targets.filter(h => exit || !other.includes(h)));
+  const available = new Set(targets.filter(h => exit || (!other.includes(h) && !view.boardRules?.blocked.has(h))));
   if (!exit && collect && phase === 'APh') {
     const matches = assignments(view, actions, available);
     if (matches.length) return chooseBaseline(matches, random);

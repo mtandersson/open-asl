@@ -40,7 +40,7 @@ function restore(menu: Menu, v: View): Menu {
   const { slots } = ledger(v);
   const terrain = boardHexes(v.board);
   const goals = new Set([...(v.goals ?? []), ...v.exitHexes]);
-  const cover = (h: string) => !!SK1_TERRAIN[terrain[h]?.terrain ?? '']?.rallyCover;
+  const cover = (h: string) => !!SK1_TERRAIN[v.boardRules?.terrain[h] ?? terrain[h]?.terrain ?? '']?.rallyCover;
   const value = (h: string) => (cover(h) ? 6 : 0) + (slots(h) ? 9 : 0) + (goals.has(h) ? 1 : 0);
   const stay = menu.filter(a => a.type === 'rout.stop' || a.type === 'endPhase');
   let best = stay.length ? 0 : -Infinity;
