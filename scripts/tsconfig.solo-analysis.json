@@ -1,0 +1,1 @@
+{"extends":"../tsconfig.base.json","compilerOptions":{"lib":["ES2023","DOM"],"types":["node"],"paths":{"@asl/engine":["../packages/engine/src/index.ts"],"@asl/rules":["../packages/rules/src/index.ts"],"@asl/content":["../packages/content/src/index.ts"]},"noEmit":true},"include":["solo-analysis.ts"]}
