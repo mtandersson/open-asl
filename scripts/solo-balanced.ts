@@ -1,4 +1,4 @@
-import { choosePhase2V17B } from '../apps/web/src/ai/phase2v17b';
+import { choosePhase2V17C, proposePhase2V17C } from '../apps/web/src/ai/phase2v17c';
 import { choosePhase2V16 } from '../apps/web/src/ai/phase2v16';
 import { choosePhase2V15 } from '../apps/web/src/ai/phase2v15';
 import { choosePhase2V14B } from '../apps/web/src/ai/phase2v14b';
@@ -123,7 +123,7 @@ function play(job: Job, pick: Pick = chooseChallenger): Result {
       // Charge the proposal and public validation to the challenger's time budget.
       if (job[actor] >= 6 && options[0]?.type === 'setup.place') {
         const proposed = job[actor] > 10
-          ? proposePhase2(options[0],actor,structuredClone(scenario))
+          ? (job[actor] === 17 ? proposePhase2V17C : proposePhase2)(options[0],actor,structuredClone(scenario))
           : goals.length ? propose(options[0], actor, goals, job[actor]) : undefined;
         if(proposed && engine.validate(view,proposed))
           return {status:'illegal',steps,side,detail:'invalid setup proposal'};
@@ -132,7 +132,7 @@ function play(job: Job, pick: Pick = chooseChallenger): Result {
           options.push(structuredClone(proposed));
         }
       }
-      const action = (job[actor] === 17 ? choosePhase2V17B : job[actor] === 16 ? choosePhase2V16 : job[actor] === 15 ? choosePhase2V15 : job[actor] === 14 ? choosePhase2V14B : job[actor] === 13 ? choosePhase2V13 : job[actor] === 12 ? choosePhase2V12 : job[actor] > 10 ? choosePhase2 : pick)(
+      const action = (job[actor] === 17 ? choosePhase2V17C : job[actor] === 16 ? choosePhase2V16 : job[actor] === 15 ? choosePhase2V15 : job[actor] === 14 ? choosePhase2V14B : job[actor] === 13 ? choosePhase2V13 : job[actor] === 12 ? choosePhase2V12 : job[actor] > 10 ? choosePhase2 : pick)(
         job[actor],
         options,
         () => {
