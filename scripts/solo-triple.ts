@@ -18,6 +18,7 @@ import { Engine } from '../packages/engine/src/index';
 import { readFileSync } from 'node:fs';
 import { chooseArm, parseArm } from './solo-triple-arm';
 import type { RendezvousRecord } from '../apps/web/src/ai/phase3v20c';
+import type { AllocationRecord } from '../apps/web/src/ai/phase3v20d';
 import type { ReserveRecord } from '../apps/web/src/ai/phase3v20b';
 import { reactionTargets, tripleTempo } from '../apps/web/src/ai/phase3View';
 import { adaptBuildingObjective, buildingObjective } from '../apps/web/src/ai/buildingAdapter';
@@ -61,6 +62,9 @@ type Result = {
   rendezvous?: (RendezvousRecord & { step: number; turn: number; side: string; phase: string;
     priorIndex: number; selectedIndex: number; prefix: string })[];
   rendezvousTimes?: { step: number; ms: number }[];
+  allocation?: (AllocationRecord & { step: number; turn: number; side: string; phase: string;
+    priorIndex: number; selectedIndex: number; prefix: string })[];
+  allocationTimes?: { step: number; ms: number }[];
   prefixChecks?: { step: number; prefix: string; selectedIndex: number }[];
   reserve?: (ReserveRecord & { step: number; turn: number; side: string; phase: string;
     priorIndex: number; selectedIndex: number })[];
@@ -78,6 +82,8 @@ function play(job: Job): Result {
   const changes = counter();
   const rendezvous: NonNullable<Result['rendezvous']> = [];
   const rendezvousTimes: NonNullable<Result['rendezvousTimes']> = [];
+  const allocation: NonNullable<Result['allocation']> = [];
+  const allocationTimes: NonNullable<Result['allocationTimes']> = [];
   const prefixChecks: NonNullable<Result['prefixChecks']> = [];
   const reserve: NonNullable<Result['reserve']> = [];
   const reserveTimes: NonNullable<Result['reserveTimes']> = [];
@@ -169,7 +175,7 @@ function play(job: Job): Result {
       if (trial) {
         changes.decisions++;
         if (trial.priced) changes.priced++;
-        // Relative to L16; the B/C breakdown below is relative to A1.
+        // Relative to L16; the B/C/D breakdown below is relative to A1.
         if (isDeepStrictEqual(action, trial.incumbent)) changes.unchanged++;
         else changes.changed++;
       }
@@ -185,11 +191,21 @@ function play(job: Job): Result {
       if (total > budget.msPerPick || calls > budget.rngPerPick)
         return { status: 'timeout', steps, side, times, endToEnd };
       // Only public previously chosen actions, never raw dice or private state.
-      // Compare a C divergence against an A1 run on the identical job, not
+      // Compare a C/D divergence against an A1 run on the identical job, not
       // against a baseline control or against a later, already divergent state.
-      if (trial && arm === 'L20A1' && context.moving.length === 1 &&
-          (action.type === 'move.end' || action.type === 'move.step'))
+      if (trial && arm === 'L20A1' && ((context.moving.length === 1 &&
+          (action.type === 'move.end' || action.type === 'move.step')) ||
+          (view.phase === 'APh' && (action.type === 'advance' || action.type === 'endPhase'))))
         prefixChecks.push({ step: steps + 1, prefix: history.copy().digest('hex'), selectedIndex: index });
+      if (trial?.allocation) {
+        const priorIndex = options.indexOf(trial.incumbent);
+        if (arm !== 'L20D' || priorIndex < 0 || chosen !== action ||
+            view.phase !== 'APh' || isDeepStrictEqual(action, trial.incumbent))
+          throw Error('Inconsistent allocation comparison');
+        allocation.push({ ...trial.allocation, step: steps + 1, turn: view.turn, phase: view.phase,
+          side: actor, priorIndex, selectedIndex: index, prefix: history.copy().digest('hex') });
+        allocationTimes.push({ step: steps + 1, ms: total });
+      }
       if (trial?.rendezvous) {
         const priorIndex = options.indexOf(trial.incumbent);
         if (arm !== 'L20C' || priorIndex < 0 || chosen !== action ||
@@ -233,6 +249,7 @@ function play(job: Job): Result {
       changes: changes.decisions ? changes : undefined,
       ...(prefixChecks.length ? { prefixChecks } : {}),
       ...(rendezvous.length ? { rendezvous, rendezvousTimes } : {}),
+      ...(allocation.length ? { allocation, allocationTimes } : {}),
       ...(reserve.length ? { reserve, reserveTimes } : {}),
       buildings: sites ? { held, quota: sites.quota, exitedMmc: sites.exitedMmc,
         margin: held - sites.quota } : undefined,
@@ -284,11 +301,11 @@ function cell() {
 function seats() { return { am: cell(), ge: cell() }; }
 
 async function run(job: Job, as: Seat, sample: 'trial' | 'control' | 'replay') {
-  const { times, endToEnd, reserveTimes, rendezvousTimes, ...game } = await match(job);
+  const { times, endToEnd, reserveTimes, rendezvousTimes, allocationTimes, ...game } = await match(job);
   const row = { job, as, sample, ...game };
   console.log(JSON.stringify(row));
   if (times && endToEnd) console.error(JSON.stringify({
-    telemetry: { job, as, sample, unit: 'ms', reserveTimes, rendezvousTimes, am: stats(times.am), ge: stats(times.ge),
+    telemetry: { job, as, sample, unit: 'ms', reserveTimes, rendezvousTimes, allocationTimes, am: stats(times.am), ge: stats(times.ge),
       endToEnd: { am: stats(endToEnd.am), ge: stats(endToEnd.ge) } },
   }));
   if (row.status !== 'finished' || !row.hash || !['am', 'ge', null].includes(row.winner!) ||

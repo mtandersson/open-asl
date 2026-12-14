@@ -109,7 +109,7 @@ test('spare capacity: one helper cannot already cover two distant needs simultan
   expect(() => spareCapacity(Array(9).fill(a))).toThrow();
 });
 test('only explicit arms accepted, A1 and B exact call parity; C uses only A1, even after rename', () => {
-  for (const k of [undefined, '', 'trial', '20', 'L20D']) expect(() => parseArm(k)).toThrow();
+  for (const k of [undefined, '', 'trial', '20', 'L20E']) expect(() => parseArm(k)).toThrow();
   for (const id of [SK_S19.id, 'alias']) {
     const { engine, env, v, menu } = fixture({ sc: { ...SK_S19, id }, from: 'yX4', target: 'yX2' });
     let calls = 0;
