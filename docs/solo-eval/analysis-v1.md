@@ -94,3 +94,29 @@ Isolated checks (no match): tsc -p scripts/tsconfig.solo-analysis.json,
 vitest run apps/web/test/soloAnalysis.test.ts --maxWorkers=1, and
 python3 scripts/solo-analysis-test.py. These do not replace full replay
 verification against the chosen archived revision.
+
+## Verified S7 replay example
+
+Rows 2 and 3 of the [direct comparison](direct169/README.md), same seed
+`direct169/5edb917fb42d847cadd7bcaca20b5fe0/s7`. Both action hashes,
+winners, counts and final controlled-site totals matched the original.
+The paired reader reported **loss/win** from L16's AM/GE perspectives.
+
+| L16 seat | Actions | Intervals | AM held / 15 | Remaining | AM CVP (must be <9) |
+|---|---:|---:|---:|---:|---:|
+| AM | 291 | 38 | 2 | 6 | 9 |
+| GE | 418 | 54 | 9 | 5 | 10 |
+
+GE won both. The CVP condition failed in both games and neither alternative
+route was met, so the CVP label does not mean that fixing CVP alone would
+have reversed the result. Inspect the AM turn 3 MPh: steps 227–273 in the
+first game gained one site while CVP rose six; steps 261–303 after switching
+seats gained two while CVP rose two. Compare the preceding positions before
+attributing any difference to policy. Ignore the setup-only objective flip
+in steps 1–2: the predicate is sampled before all pieces are placed.
+
+SHA256 action digests, in order:
+~~~
+6ed17d982e2f2de42e3912cc701de2fb3b109d575e1aaf4c377e1d1b17895ce6
+9802b8c4b932ea810db52f72f14e39915b7a5c07c51f7da893a20c8163384b59
+~~~
