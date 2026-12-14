@@ -1,0 +1,53 @@
+{
+  "source": "5baa8e1f2bb31857cda73addafd6cdcd6f7ff829",
+  "tree": "e1e17ca754f0411f1769624d9eb43a6dd8a0ff4b",
+  "originalBundle": "c2963c952fe1189f92896aecbdde0ddba89fd46b8f2e99880727d9c59eb409be",
+  "observerBundle": "c7044ee0ab304f8211c4e6cd4bb7458ba59c322fd59d1f9d096f8ce9b0534718",
+  "priorParity": "c471286ffdd732b107c807b737e54d872aae297fe1e2656817c060ad264a8ae2",
+  "labels": {
+    "16": "0c39060ae0067054efdff315",
+    "15": "95abdd3996b035b7881a3352",
+    "14": "a7453bdd3f2c45b2064d30f4"
+  },
+  "parity": {
+    "L20A1": "240ae0af0c754b9a560b5c0e40f2333488ef38d7ff2db9c19bbf41e179c272b1",
+    "L20C": "457a0529044e7e1e1a0e5b5ea8d0d0f49cccc6682de1e67c6bce65d5635f663e"
+  },
+  "traceSource": "first differing C choice, matched on preceding action SHA256 and prior index; post-submit observation, no rating or timing evidence",
+  "traces": {
+    "L20A1": "ce10c0801e7238e58a27877c01ce337996c1dd38038c8f0f718efec4261cc59d",
+    "L20C": "d3b5de9a8084760110ef735499e0d9023665bf5066de2c5ba2c16eb9aaa76b98"
+  },
+  "paired": [
+    {
+      "job": {
+        "map": "s19",
+        "seed": "solo-triple-v1/train/20/15/0/fresh20c-95abdd3996b035b7881a3352/1/s19",
+        "am": 20,
+        "ge": 15
+      },
+      "a1": "d4993ead2a5423dbc6cc24fc38724ad66806860d655e65e52a55711cdf09e7b7",
+      "c": "3d23b25e912096cc9fa3e8c4201a7be9d330629d9a4ab2176bbf69b86a1c82b9",
+      "step": 258,
+      "prefix": "b65652afa145a0f2a42f2c4d8cfd98f0fc447ddb377e48115ac4fd9821135b67",
+      "cohort": [
+        "am.4.0.am.747.2"
+      ]
+    },
+    {
+      "job": {
+        "map": "s19",
+        "seed": "solo-triple-v1/train/20/15/0/fresh20c-95abdd3996b035b7881a3352/2/s19",
+        "am": 20,
+        "ge": 15
+      },
+      "a1": "bdd1f5c9c1d83b9e2701631aba6da2288ecb89b98fbfb547aaa69d8f68cf8087",
+      "c": "e9dc188c1ee30843258ae8442a2b1d7a61e373586a5b5ba3d29575c0c47e338b",
+      "step": 181,
+      "prefix": "ca5cf704d5e3eb0899836cb3b5dbe975fdbbfa1b61793116ecbf9d1bec5860d8",
+      "cohort": [
+        "am.4.0.am.747.5"
+      ]
+    }
+  ]
+}
