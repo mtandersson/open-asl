@@ -16,17 +16,26 @@ import { makeExpectation } from '../apps/web/src/ai/expectation';
 
 import { Engine } from '../packages/engine/src/index';
 import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { windowEngine } from './entry-window';
+import { chooseS19Entry, entryMode, windowProtocol, type EntryPick } from './solo-s19-entry';
 import { chooseArm, parseArm } from './solo-triple-arm';
+import { advanceGateBankTrace, type GateBankTrace } from './solo-triple-handoff';
 import type { RendezvousRecord } from '../apps/web/src/ai/phase3v20c';
 import type { AllocationRecord } from '../apps/web/src/ai/phase3v20d';
+import { directExitShape, type BankingRecord } from '../apps/web/src/ai/phase3v20e';
+import { statics } from '../packages/rules/src/common/pieces';
 import type { ReserveRecord } from '../apps/web/src/ai/phase3v20b';
 import { reactionTargets, tripleTempo } from '../apps/web/src/ai/phase3View';
 import { adaptBuildingObjective, buildingObjective } from '../apps/web/src/ai/buildingAdapter';
 import { checkParity, checkRow, digest, fixtures } from './solo-triple-parity';
+import { qualification, sourceIdentity, type GateGame } from './solo-triple-qualification';
 import { baseline, budget, candidate, contrast, maps, parse, prefix, protocol, references,
   schedule, type Job, type MapKey, type Seat } from './solo-triple-plan';
 
 const arm = parseArm(process.env.TRIPLE_ARM);
+const s19Rule = entryMode(process.env.TRIPLE_S19_RULE);
+if (s19Rule !== 'fixed-t1' && arm !== 'L20A1') throw Error('Entry window uses A1 and frozen references only');
 const scenarios = { s7: SK_S7, s8: SK_S8, s19: SK_S19 };
 function reference(version: number) {
   switch (version) {
@@ -65,10 +74,16 @@ type Result = {
   allocation?: (AllocationRecord & { step: number; turn: number; side: string; phase: string;
     priorIndex: number; selectedIndex: number; prefix: string })[];
   allocationTimes?: { step: number; ms: number }[];
+  banking?: (BankingRecord & { step: number; turn: number; side: string; phase: string;
+    priorIndex: number; selectedIndex: number; prefix: string })[];
+  bankingTimes?: { step: number; ms: number }[];
+  handoffs?: GateBankTrace[];
+  bankingChecks?: { step: number; prefix: string; selectedIndex: number }[];
   prefixChecks?: { step: number; prefix: string; selectedIndex: number }[];
   reserve?: (ReserveRecord & { step: number; turn: number; side: string; phase: string;
     priorIndex: number; selectedIndex: number })[];
   reserveTimes?: { step: number; ms: number }[];
+  entry?: { step:number; turn:number; side:Seat; type:string; reason:EntryPick['reason']; declaredPieces:number; entryHexes:number }[];
   buildings?: { held: number; quota: number; exitedMmc: number; margin: number };
   objective?: {
     am: {hs:number;smc:number}; ge: {hs:number;smc:number};
@@ -80,11 +95,17 @@ type Result = {
 };
 function play(job: Job): Result {
   const changes = counter();
+  const entry: NonNullable<Result['entry']> = [];
   const rendezvous: NonNullable<Result['rendezvous']> = [];
   const rendezvousTimes: NonNullable<Result['rendezvousTimes']> = [];
   const allocation: NonNullable<Result['allocation']> = [];
   const allocationTimes: NonNullable<Result['allocationTimes']> = [];
   const prefixChecks: NonNullable<Result['prefixChecks']> = [];
+  const banking: NonNullable<Result['banking']> = [];
+  const bankingTimes: NonNullable<Result['bankingTimes']> = [];
+  const bankingChecks: NonNullable<Result['bankingChecks']> = [];
+  const handoffs: GateBankTrace[] = [];
+  let pendingHandoff: GateBankTrace | undefined;
   const reserve: NonNullable<Result['reserve']> = [];
   const reserveTimes: NonNullable<Result['reserveTimes']> = [];
   const endToEnd: Times = { am: [], ge: [] };
@@ -98,7 +119,11 @@ function play(job: Job): Result {
     const {board,columns}=scenario.boards[0]!;
     const allHexes=hexesOf(board).filter(({col})=> !columns ||
       col>=hexrowIndex(columns[0]) && col<=hexrowIndex(columns[1])).map(({id})=>id);
-    const engine = new Engine(rulesetFor(scenario), (terrain[job.map] ??= staticsFor(scenario, { los })));
+    const newS19 = job.map === 's19' && s19Rule === 'group-window-v1';
+    const engine = newS19 ? windowEngine() :
+      new Engine(rulesetFor(scenario), (terrain[job.map] ??= staticsFor(scenario, { los })));
+    if (newS19 && !job.seed.startsWith(windowProtocol + '/'))
+      throw Error('Historical fixed-T1 seeds cannot run under the new S19 rules');
     const game = engine.createGame({
       scenarioId: scenario.id,
       sides: scenario.sides.map((s) => s.side),
@@ -119,6 +144,23 @@ function play(job: Job): Result {
       const view = redactState(engine, state, actor);
       const legal = engine.legalActions(view, actor);
       if (!legal.length) return { status: 'stall', steps, side, detail: d.kind };
+      const options = structuredClone(legal);
+      const env=engine.env(view);
+      const timing = newS19 ? chooseS19Entry(env,d,options) : undefined;
+      if(timing) {
+        const index=options.indexOf(timing.action);
+        if(index<0||!isDeepStrictEqual(legal[index],timing.action)||engine.validate(view,timing.action)!==null)
+          return {status:'illegal',steps,side,detail:'invalid original S19 timing choice'};
+        const elapsed=performance.now()-decisionStart;
+        times[actor].push(elapsed);endToEnd[actor].push(elapsed);
+        if(elapsed>budget.msPerPick)return {status:'timeout',steps,side,times,endToEnd};
+        const {reason,declaredPieces,entryHexes}=timing;
+        entry.push({step:steps+1,turn:view.turn,side:actor,type:timing.action.type,reason,declaredPieces,entryHexes});
+        history.update(JSON.stringify(timing.action) + '\n');
+        state=engine.submit(state,legal[index]!).state;
+        steps++;
+        continue; // timing/placement consume neither an ordinary chooser ordinal nor a random draw
+      }
       // Common random numbers by side + decision ordinal. Never expose the dice stream or original state.
       const random = mulberry(
         parseInt(
@@ -127,8 +169,6 @@ function play(job: Job): Result {
         ),
       );
       let calls = 0;
-      const options = structuredClone(legal);
-      const env=engine.env(view);
       const count=(s:string)=>infantryCount(env,exitedPieces(env,s));
       const context = {
         scenarioId:scenario.id, board, allHexes:allHexes.slice(),
@@ -197,6 +237,22 @@ function play(job: Job): Result {
           (action.type === 'move.end' || action.type === 'move.step')) ||
           (view.phase === 'APh' && (action.type === 'advance' || action.type === 'endPhase'))))
         prefixChecks.push({ step: steps + 1, prefix: history.copy().digest('hex'), selectedIndex: index });
+      const [exitGoal] = scenario.victory;
+      if (trial && arm === 'L20A1' && scenario.victory.length === 1 && exitGoal?.kind === 'exitForce' &&
+          (exitGoal.perEnemyHsExit ?? 0) > 0 && exitGoal.side !== actor && view.attacker === actor &&
+          (view.phase === 'MPh' || view.phase === 'APh') &&
+          options.some(a => directExitShape(a,statics(env).map))) {
+        bankingChecks.push({ step: steps + 1, prefix: history.copy().digest('hex'), selectedIndex: index });
+      }
+      if (trial?.banking) {
+        const priorIndex = options.indexOf(trial.incumbent);
+        if (arm !== 'L20E' || chosen !== action || priorIndex < 0 ||
+            isDeepStrictEqual(action, trial.incumbent) || !directExitShape(action,statics(env).map))
+          throw Error('Inconsistent exit banking comparison');
+        banking.push({ ...trial.banking, step: steps + 1, turn: view.turn, phase: view.phase,
+          side: actor, priorIndex, selectedIndex: index, prefix: history.copy().digest('hex') });
+        bankingTimes.push({step: steps + 1, ms:total});
+      }
       if (trial?.allocation) {
         const priorIndex = options.indexOf(trial.incumbent);
         if (arm !== 'L20D' || priorIndex < 0 || chosen !== action ||
@@ -225,8 +281,31 @@ function play(job: Job): Result {
           side: actor, priorIndex: options.indexOf(trial.incumbent), selectedIndex: index });
         reserveTimes.push({ step: steps + 1, ms: total });
       }
+      const f = trial?.gateBank;
+      const trace = f || pendingHandoff ? {step:steps+1,index,prefix:history.copy().digest('hex')} : undefined;
+      if(f && trace) {
+        const priorIndex=options.indexOf(trial.incumbent);
+        if(arm!=='L20F'||chosen!==action||priorIndex<0||pendingHandoff||view.phase!=='APh'||
+          trial.incumbent.type!=='endPhase'||!directExitShape(action,statics(env).map))
+          throw Error('Inconsistent L20F gate bank');
+        pendingHandoff={...f,...trace,turn:view.turn,side:actor,priorIndex,
+          actualHs:0,actualDepartureMarked:false,bankStayedInPhase:false,outcome:'pending'};
+        handoffs.push(pendingHandoff);
+      } else if(pendingHandoff && trace && !pendingHandoff.followup &&
+          view.phase==='APh'&&view.turn===pendingHandoff.turn&&actor===pendingHandoff.side) {
+        // Count fresh single-unit gate offers as shapes. Only the original
+        // engine-submitted action and occupancy make an actual refill.
+        const gate=pendingHandoff.gate;
+        pendingHandoff.followup={...trace,chosenType:chosen.type,offeredSingleApproaches:
+          options.filter(a=>a.type==='advance'&&a.to===gate&&Array.isArray(a.units)&&a.units.length===1).length};
+      }
       history.update(JSON.stringify(chosen) + '\n');
       state = engine.submit(state, chosen === action ? legal[index]! : chosen).state;
+      if(pendingHandoff && trace) {
+        const seen=redactState(engine,state,pendingHandoff.side);
+        if(!advanceGateBankTrace(pendingHandoff,engine.env(seen),chosen,trace,
+            !!trial&&trial.incumbent===action&&chosen===action&&!f,!!f)) pendingHandoff=undefined;
+      }
       steps++;
     }
     const ctl = controlState(engine.env(state));
@@ -250,6 +329,10 @@ function play(job: Job): Result {
       ...(prefixChecks.length ? { prefixChecks } : {}),
       ...(rendezvous.length ? { rendezvous, rendezvousTimes } : {}),
       ...(allocation.length ? { allocation, allocationTimes } : {}),
+      ...(banking.length ? { banking, bankingTimes } : {}),
+      ...(bankingChecks.length ? { bankingChecks } : {}),
+      ...(handoffs.length ? { handoffs } : {}),
+      ...(entry.length ? { entry } : {}),
       ...(reserve.length ? { reserve, reserveTimes } : {}),
       buildings: sites ? { held, quota: sites.quota, exitedMmc: sites.exitedMmc,
         margin: held - sites.quota } : undefined,
@@ -301,11 +384,11 @@ function cell() {
 function seats() { return { am: cell(), ge: cell() }; }
 
 async function run(job: Job, as: Seat, sample: 'trial' | 'control' | 'replay') {
-  const { times, endToEnd, reserveTimes, rendezvousTimes, allocationTimes, ...game } = await match(job);
+  const { times, endToEnd, reserveTimes, rendezvousTimes, allocationTimes, bankingTimes, ...game } = await match(job);
   const row = { job, as, sample, ...game };
   console.log(JSON.stringify(row));
   if (times && endToEnd) console.error(JSON.stringify({
-    telemetry: { job, as, sample, unit: 'ms', reserveTimes, rendezvousTimes, allocationTimes, am: stats(times.am), ge: stats(times.ge),
+    telemetry: { job, as, sample, unit: 'ms', reserveTimes, rendezvousTimes, allocationTimes, bankingTimes, am: stats(times.am), ge: stats(times.ge),
       endToEnd: { am: stats(endToEnd.am), ge: stats(endToEnd.ge) } },
   }));
   if (row.status !== 'finished' || !row.hash || !['am', 'ge', null].includes(row.winner!) ||
@@ -319,16 +402,94 @@ function score(result: Result, as: Seat, tally: ReturnType<typeof counts>) {
   tally.losses++; return -1;
 }
 
+function legacyFixtures() {
+  const raw=gunzipSync(readFileSync('docs/solo-eval/fresh20c/fc-L20A1-16.jsonl.gz')).toString('utf8');
+  if(digest(raw)!=='1e8a08eb29b16825c74418830889ccc36f004b9313b88609d97dd09a2708db1d')
+    throw Error('Legacy S19 fixture file changed');
+  const rows=raw.trim().split('\n').map(l=>JSON.parse(l)).filter(r=>r.job?.map==='s19').slice(0,2);
+  if(rows.length!==2||rows[0].as!=='am'||rows[1].as!=='ge'||rows[0].job.seed!==rows[1].job.seed)
+    throw Error('Legacy S19 fixture pair changed');
+  return rows;
+}
+function verifyLegacy(log:string,bundle:string) {
+  const lines=log.trim().split('\n').map(l=>JSON.parse(l));
+  const header=lines.shift(), summary=lines.pop()?.summary, expected=legacyFixtures();
+  if(header?.mode!=='legacy-s19-parity'||header.bundle!==bundle||header.protocol!==protocol||
+      header.arm!=='L20A1'||header.s19Rule!=='fixed-t1'||summary?.mode!=='legacy-s19-parity'||
+      summary.verified!==true||summary.matched!==2||lines.length!==2)
+    throw Error('Missing matching legacy S19 verification');
+  expected.forEach((row,i)=>{
+    const actual=lines[i];
+    checkRow(actual,row);
+    if(!isDeepStrictEqual(actual.buildings,row.buildings)||actual.entry!==undefined)
+      throw Error('Legacy S19 terminal scoring or rules differed');
+  });
+  return digest(log);
+}
+async function gateGame(job:Job,as:Seat):Promise<GateGame> {
+  const r=await match(job);
+  if(r.status!=='finished'||!r.hash||!['am','ge',null].includes(r.winner!)||
+      !r.changes||!r.times||!r.endToEnd)
+    throw Error(job.map+':'+as+': '+r.status+' '+(r.detail??'missing finished evidence'));
+  const peaks=(t:Times)=>{
+    const r=(a:number[])=>{
+      if(a.some(n=>typeof n!=='number'||!Number.isFinite(n)||n<0||n>budget.msPerPick))
+        throw Error('Invalid formal wall-clock measurement');
+      return {count:a.length,max:a.length?Math.max(...a):null};
+    };
+    return {am:r(t.am),ge:r(t.ge)};
+  };
+  return {status:'finished',steps:r.steps,winner:r.winner as GateGame['winner'],hash:r.hash,
+    pick:peaks(r.times),total:peaks(r.endToEnd),changes:r.changes,
+    ...(r.amControl!==undefined?{amControl:r.amControl}:{}),
+    ...(r.objective?{objective:r.objective}:{}),...(r.buildings?{buildings:r.buildings}:{}),
+    ...(r.entry?{entry:r.entry}:{})};
+}
+
 async function main() {
   if (process.env.SOLO_REPLAY_ONLY !== undefined) throw Error('Legacy replay namespace not supported');
-  const args = parse(process.argv.slice(2), process.env.TRIPLE_REPLAY_ONLY);
+  const argv = process.argv.slice(2);
+  const legacyOnly=argv.length===1 && argv[0]==='legacy-s19-parity';
+  if(argv[0]?.startsWith('qualification-')) {
+    if(process.env.TRIPLE_S19_RULE!=='group-window-v1'||arm!=='L20A1'||
+        process.env.TRIPLE_REPLAY_ONLY!==undefined)
+      throw Error('Formal qualification requires explicit group-window-v1, L20A1 and no replay mode');
+    const path=fileURLToPath(import.meta.url);
+    if(!path.endsWith('.mjs'))throw Error('Use a frozen, self-contained ESM bundle');
+    const bundle=digest(readFileSync(path,'utf8'));
+    const parityFile=process.env.TRIPLE_PARITY_FILE, legacyFile=process.env.TRIPLE_LEGACY_S19_PARITY_FILE;
+    if(!parityFile||!legacyFile)throw Error('Exact S7/S8 and legacy S19 parity logs are required');
+    const report=readFileSync(parityFile,'utf8'), header=JSON.parse(report.split('\n')[0]!);
+    if(header.arm!==arm||header.s19Rule!==s19Rule)throw Error('Wrong formal parity policy');
+    const parity=checkParity(report,bundle,fixtures(),windowProtocol);
+    const legacyS19Parity=verifyLegacy(readFileSync(legacyFile,'utf8'),bundle);
+    const {dir,...source}=sourceIdentity();
+    await qualification(argv,{...source,bundle,parity,legacyS19Parity},dir,gateGame);
+    return;
+  }
+  if (legacyOnly && (process.env.TRIPLE_S19_RULE!=='fixed-t1' || arm!=='L20A1' || process.env.TRIPLE_REPLAY_ONLY!==undefined))
+    throw Error('Legacy S19 replay requires explicit fixed-t1 and L20A1');
+  const args = parse(legacyOnly ? ['parity'] : argv, process.env.TRIPLE_REPLAY_ONLY);
   const path = fileURLToPath(import.meta.url);
   if (!path.endsWith('.mjs')) throw Error('Use a frozen, self-contained ESM bundle');
   const bundle = digest(readFileSync(path, 'utf8'));
   const { mode } = args;
   if (mode === 'gate') throw Error('Diagnostic arms only; formal qualification suspended');
-  const header = { mode, arm, protocol, bundle, los, budget, maps, references, baseline,
+  const header = { mode:legacyOnly?'legacy-s19-parity':mode, arm,
+    protocol:s19Rule==='group-window-v1'?windowProtocol:protocol, s19Rule, bundle, los, budget, maps, references, baseline,
     adaptedReferences: { s19: 'common building adapter for all seats' } };
+  if(legacyOnly) {
+    const rows=legacyFixtures();
+    console.log(JSON.stringify(header));
+    for(const expected of rows) {
+      const row=await run(expected.job,expected.as,'replay');
+      checkRow(row,expected);
+      if(!isDeepStrictEqual(row.buildings,expected.buildings)||row.entry)
+        throw Error('Legacy S19 terminal scoring or rules differed');
+    }
+    console.log(JSON.stringify({summary:{mode:'legacy-s19-parity',verified:true,matched:2}}));
+    return;
+  }
   if (mode === 'parity') {
     const archived = fixtures();
     console.log(JSON.stringify(header));
@@ -341,10 +502,12 @@ async function main() {
   const parityFile = process.env.TRIPLE_PARITY_FILE;
   if (!parityFile) throw Error('Set TRIPLE_PARITY_FILE to verified output of this bundle in parity mode');
   const text = readFileSync(parityFile, 'utf8');
-  const parity = checkParity(text, bundle, fixtures());
-  if (JSON.parse(text.split('\n')[0]!).arm !== arm) throw Error('Parity arm mismatch');
+  const parity = checkParity(text, bundle, fixtures(), header.protocol);
+  const validatedHeader=JSON.parse(text.split('\n')[0]!);
+  if (validatedHeader.arm !== arm || validatedHeader.s19Rule!==s19Rule) throw Error('Parity arm or S19 rules mismatch');
   const salt = args.salt ?? randomBytes(16).toString('hex');
-  const label = prefix(mode, incumbent, attempt, salt);
+  const legacyLabel = prefix(mode, incumbent, attempt, salt);
+  const label = s19Rule==='group-window-v1'?windowProtocol+legacyLabel.slice(protocol.length):legacyLabel;
   const alpha = attempt ? 0.005 / (attempt * (attempt + 1)) : 0;
   const comparison = { version: candidate, arm, incumbent, attempt, alpha, replayOnly, parity, label };
   console.log(JSON.stringify({ ...header, ...comparison, limit }));

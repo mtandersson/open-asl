@@ -12,11 +12,15 @@
   },
   "include": [
     "solo-triple.ts",
+    "solo-triple-qualification.test.ts",
+    "check-s19-entry.ts",
     "../apps/web/test/soloBuildingAdapter.test.ts",
     "../apps/web/test/soloPhase3v20.test.ts",
     "../apps/web/test/soloPhase3v20b.test.ts",
     "../apps/web/test/soloPhase3v20c.test.ts",
     "../apps/web/test/soloPhase3v20d.test.ts",
+    "../apps/web/test/soloPhase3v20e.test.ts",
+    "../apps/web/test/soloPhase3v20f.test.ts",
     "../apps/web/test/soloTriple.test.ts"
   ]
 }

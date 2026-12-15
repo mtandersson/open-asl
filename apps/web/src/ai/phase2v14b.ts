@@ -4,8 +4,11 @@ import { columnIndex, isMmcDef, OPEN_STACK_LIMIT, parseHexName, type VictoryCond
 import { choosePhase2 } from './phase2';
 import { choosePhase2V13 } from './phase2v13';
 
-type View = Parameters<typeof choosePhase2V13>[3];
 type Menu = readonly Action[];
+type View = Parameters<typeof choosePhase2V13>[3] & {
+  /** Optional diagnostic witness: no menu or choice is changed here. */
+  observeNonurgentExitCover?: (before: Menu, after: Menu) => void;
+};
 type Goal<K extends VictoryCondition['kind']> = Extract<VictoryCondition, { kind: K }>;
 
 function leaves(g: VictoryCondition): VictoryCondition[] {
@@ -145,7 +148,9 @@ function balance(actions: Menu, v: View, goal: Goal<'exitForce'>, random: () => 
     });
     return choosePhase2(11, options.length ? options : actions, random, v);
   }
-  return choosePhase2V13(13, cover(actions, v), random, v);
+  const after = cover(actions, v);
+  v.observeNonurgentExitCover?.(actions, after);
+  return choosePhase2V13(13, after, random, v);
 }
 
 export function choosePhase2V14B(version: number, actions: Menu, random: () => number,

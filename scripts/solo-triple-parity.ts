@@ -31,10 +31,10 @@ export function checkRow(r: Row, expected: Row) {
   if (!r || r.status !== 'finished' || !isDeepStrictEqual(snapshot(r), snapshot(expected)))
     throw Error('Replay mismatch at ' + expected.job.seed + ':' + expected.as);
 }
-export function checkParity(log: string, bundle: string, archived: Row[]) {
+export function checkParity(log: string, bundle: string, archived: Row[], expectedProtocol = protocol) {
   const lines = log.trim().split('\n').map(line => JSON.parse(line));
   const header = lines.shift(), result = lines.pop()?.summary;
-  if (header?.protocol !== protocol || header.mode !== 'parity' || header.bundle !== bundle ||
+  if (header?.protocol !== expectedProtocol || header.mode !== 'parity' || header.bundle !== bundle ||
       archived.length !== 24 || lines.length !== archived.length ||
       result?.mode !== 'parity' || result.matched !== archived.length || !result.verified)
     throw Error('Missing verified parity report for this bundle');
